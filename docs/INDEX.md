@@ -8,6 +8,7 @@
 - [PITCH.md](PITCH.md)：5 分钟演示脚本（简版）
 - [SUBMISSION.md](SUBMISSION.md)：初赛提交规范与评分口径
 - [proposal/VeriSpec-技术方案.pdf](proposal/VeriSpec-技术方案.pdf)：技术方案 PDF（参赛提交用）
+- [DEPLOY.md](DEPLOY.md)：云端单端口部署（WorkBuddy 启动命令与上传排除）
 - [JUDGE-GUIDE.md](JUDGE-GUIDE.md)：评委向指引规范（强制）
 - [PLAN.md](PLAN.md)：项目规划书
 - [SCHEDULE.md](SCHEDULE.md)：修复与排期
