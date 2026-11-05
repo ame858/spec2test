@@ -25,12 +25,12 @@ MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", "16384"))
 SESSION = os.environ.get("LLM_SESSION") or str(uuid.uuid4())
 
 DEFAULTS = {
-    "proxy": ("http://127.0.0.1:15721", "claude-sonnet-4-6[1M]"),
-    "openai": ("https://api.deepseek.com/v1", "deepseek-chat"),
-    "anthropic": ("https://api.anthropic.com", "claude-sonnet-4-6"),
+    "proxy": ("http://127.0.0.1:15721", ""),
+    "openai": ("https://api.deepseek.com/v1", ""),
+    "anthropic": ("https://api.anthropic.com", ""),
 }
 BASE = os.environ.get("LLM_BASE_URL") or DEFAULTS.get(PROVIDER, DEFAULTS["proxy"])[0]
-MODEL = os.environ.get("LLM_MODEL") or DEFAULTS.get(PROVIDER, DEFAULTS["proxy"])[1]
+MODEL = os.environ.get("LLM_MODEL", "").strip()
 
 UA = "claude-cli/1.0 (external)"
 LAST_MODEL = None
@@ -104,6 +104,8 @@ def _post(url, body, headers, timeout, retries=2):
 
 def complete(messages, temperature=None, max_tokens=None, system=None, timeout=300):
     global LAST_MODEL
+    if not MODEL:
+        raise RuntimeError("MISSING_LLM_MODEL")
     temperature = TEMPERATURE if temperature is None else temperature
     max_tokens = MAX_TOKENS if max_tokens is None else max_tokens
     no_cache = os.environ.get("LLM_NO_CACHE") == "1"

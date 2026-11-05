@@ -89,9 +89,9 @@ GUIDE_FALLBACK = {
 
 PROVIDERS = ("proxy", "openai", "anthropic")
 DEFAULTS = {
-    "proxy": ("http://127.0.0.1:15721", "claude-sonnet-4-6[1M]"),
-    "openai": ("https://api.deepseek.com/v1", "deepseek-chat"),
-    "anthropic": ("https://api.anthropic.com", "claude-sonnet-5-5"),
+    "proxy": ("http://127.0.0.1:15721", ""),
+    "openai": ("https://api.deepseek.com/v1", ""),
+    "anthropic": ("https://api.anthropic.com", ""),
 }
 
 
@@ -215,7 +215,7 @@ def load_settings():
             with open(SETTINGS, encoding="utf-8") as f:
                 disk = json.load(f)
             for k in ("provider", "base_url", "model", "temperature", "api_key"):
-                if k in disk and disk[k] not in (None, ""):
+                if k in disk and (disk[k] not in (None, "") or k == "model"):
                     s[k] = disk[k]
         except Exception:
             pass
@@ -224,8 +224,8 @@ def load_settings():
     if not s["base_url"]:
         s["base_url"] = DEFAULTS[s["provider"]][0]
     s["base_url"] = norm_base(s["base_url"])
-    if not s["model"]:
-        s["model"] = DEFAULTS[s["provider"]][1]
+    # 模型没有缺省值：由用户在「获取模型列表」后显式选择。
+    s["model"] = (s.get("model") or "").strip()
     # 密钥不写明文：优先安全存储，其次环境变量，最后兼容旧 settings.json
     s["api_key"] = (s.get("api_key") or "").strip() or secret_store.load_key()
     return s
@@ -235,7 +235,7 @@ def save_settings(patch):
     cur = load_settings()
     key = (patch.get("api_key") or "").strip()
     for k in ("provider", "base_url", "model", "temperature"):
-        if k in patch and patch[k] not in (None, ""):
+        if k in patch and (patch[k] not in (None, "") or k == "model"):
             cur[k] = patch[k]
     if key:
         cur["_key_storage"] = secret_store.store_key(key)
@@ -1254,6 +1254,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._json({"ok": False, "error": "unknown_tool"}, 404)
             if spec["model"] and not credential_ok(load_settings()):
                 return self._json({"ok": False, "error": "no_credential"}, 400)
+            if spec["model"] and not load_settings().get("model"):
+                return self._json({"ok": False, "error": "no_model"}, 400)
             args = self._body().get("args")
             try:
                 res = stage_tools.call(name, args if isinstance(args, dict) else {})
@@ -1272,13 +1274,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             body = self._body()
             s = load_settings()
             for k in ("provider", "base_url", "model"):
-                if body.get(k):
+                if k in body and (body.get(k) or k == "model"):
                     s[k] = body[k]
             s["base_url"] = norm_base(s.get("base_url", "")) or DEFAULTS[s["provider"]][0]
             if body.get("api_key"):
                 s["api_key"] = body["api_key"]
             if not credential_ok(s):
                 return self._json({"ok": False, "error": "no_credential"})
+            if not s.get("model"):
+                return self._json({"ok": False, "error": "no_model"})
             # 自带最小探活：复用 tools/llm.py 的 complete()，不依赖外部脚本参数
             probe = (
                 "import sys,json,time;"
@@ -1451,6 +1455,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 opts["engine"] = "pipeline"      # 快速模式不调用模型
             if body.get("hitl") and opts["engine"] == "agent":
                 return self._json({"error": "hitl_not_supported_with_agent"}, 400)
+            if not body.get("dry_run") and not s.get("model"):
+                return self._json({"error": "no_model"}, 400)
             # 槽位检查与任务入表必须在同一把锁内，否则并发请求会突破并发上限
             _expire_stale_jobs()
             with _slot_lock:

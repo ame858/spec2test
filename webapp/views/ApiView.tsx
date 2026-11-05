@@ -28,9 +28,9 @@ import { AsyncState } from "../components/AsyncState";
 type Provider = "proxy" | "openai" | "anthropic";
 
 const DEFAULTS: Record<Provider, { base_url: string; model: string }> = {
-  proxy: { base_url: "http://127.0.0.1:15721", model: "claude-sonnet-4-6[1M]" },
-  openai: { base_url: "https://api.deepseek.com/v1", model: "deepseek-chat" },
-  anthropic: { base_url: "https://api.anthropic.com", model: "claude-sonnet-5-5" },
+  proxy: { base_url: "http://127.0.0.1:15721", model: "" },
+  openai: { base_url: "https://api.deepseek.com/v1", model: "" },
+  anthropic: { base_url: "https://api.anthropic.com", model: "" },
 };
 
 const PROVIDER_LABEL: Record<Provider, string> = {
@@ -78,7 +78,7 @@ export function ApiView() {
     const p = (s.provider as Provider) || "proxy";
     setProvider(p);
     setBaseUrl(s.base_url || DEFAULTS[p]?.base_url || "");
-    setModel(s.model || DEFAULTS[p]?.model || "");
+    setModel(s.model || "");
     setTemperature(typeof s.temperature === "number" ? s.temperature : 0);
     touchedBase.current = false;
     touchedModel.current = false;
@@ -102,7 +102,11 @@ export function ApiView() {
       setModels(null);
       api
         .models(p, base)
-        .then((r) => setModels(r))
+        .then((r) => {
+          setModels(r);
+          // 模型没有缺省值：只有端点恰好返回一个模型时才自动选中，否则留空让用户选。
+          if (r.models?.length === 1) setModel((cur) => cur || r.models[0]);
+        })
         .catch((e) => setModels({ models: [], source: "error", note: msgOf(e) }))
         .finally(() => setFetching(false));
     },
@@ -118,8 +122,9 @@ export function ApiView() {
   function onProviderChange(next: Provider) {
     setProvider(next);
     setTestResult(null);
+    setModel("");
+    touchedModel.current = false;
     if (!touchedBase.current) setBaseUrl(DEFAULTS[next].base_url);
-    if (!touchedModel.current) setModel(DEFAULTS[next].model);
     fetchModels(next, touchedBase.current ? baseUrl : DEFAULTS[next].base_url);
   }
 
@@ -167,7 +172,12 @@ export function ApiView() {
         } else {
           setTestResult({
             ok: false,
-            text: r.error === "no_credential" ? "未配置密钥（该通道需要 API Key）" : r.error || "连接失败",
+            text:
+              r.error === "no_credential"
+                ? "未配置密钥（该通道需要 API Key）"
+                : r.error === "no_model"
+                ? "请先选择模型"
+                : r.error || "连接失败",
           });
         }
       })
@@ -175,7 +185,12 @@ export function ApiView() {
         const err = e as ApiError;
         setTestResult({
           ok: false,
-          text: err.code === "no_credential" ? "未配置密钥（该通道需要 API Key）" : msgOf(e),
+          text:
+            err.code === "no_credential"
+              ? "未配置密钥（该通道需要 API Key）"
+              : err.code === "no_model"
+              ? "请先选择模型"
+              : msgOf(e),
         });
       })
       .finally(() => setTesting(false));
@@ -295,7 +310,7 @@ export function ApiView() {
                       setModel(e.target.value);
                     }}
                   >
-                    {options.length === 0 && <option value={model}>{model}</option>}
+                    <option value="">请选择模型</option>
                     {options.map((m) => (
                       <option key={m} value={m}>
                         {m}
