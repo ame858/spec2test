@@ -1,4 +1,4 @@
-"""从评测 JSON 重建竞赛方案中的两张证据图，避免图片内标题与题注重复。"""
+"""从评测 JSON 重建竞赛方案中的证据图，并重画 R1–R6 架构图。"""
 
 import json
 import os
@@ -7,6 +7,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +23,65 @@ def set_style():
     plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Arial"]
     plt.rcParams["axes.unicode_minus"] = False
     plt.rcParams["figure.facecolor"] = "white"
+
+
+def _box(ax, x, y, w, h, text, face, edge, dashed=False):
+    patch = FancyBboxPatch(
+        (x, y), w, h,
+        boxstyle="round,pad=0.4,rounding_size=1.2",
+        linewidth=1.2, edgecolor=edge, facecolor=face,
+        linestyle="--" if dashed else "-",
+    )
+    ax.add_patch(patch)
+    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center",
+            fontsize=9.5, color="#1F2D3D", linespacing=1.6)
+
+
+def _arrow(ax, start, end, dashed=False):
+    ax.annotate(
+        "", xy=end, xytext=start,
+        arrowprops=dict(arrowstyle="-|>", linewidth=1.2, color="#5B6B7C",
+                        linestyle="--" if dashed else "-",
+                        shrinkA=0, shrinkB=0),
+    )
+
+
+def build_pipeline():
+    """单向、无环的 R1–R6 链路；规则与符号表是校验器的只读输入。"""
+    fig, ax = plt.subplots(figsize=(12.4, 4.0))
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 36)
+    ax.axis("off")
+
+    y, h, w = 21, 9, 13
+    xs = [1, 17, 33, 49, 65, 81]
+    texts = [
+        "规范 PDF\n(TS 38.523-1)",
+        "结构化用例\n输入侧 / 答案侧隔离",
+        "上下文裁剪\n测试目的·条款·前置",
+        "IR 生成\n模型调用",
+        "确定性校验器\nR1–R6",
+        "逐例评测\n证据导出",
+    ]
+    for x, text in zip(xs, texts):
+        _box(ax, x, y, w, h, text, "#EAF1FB", "#3F75AA")
+    for left, right in zip(xs, xs[1:]):
+        _arrow(ax, (left + w, y + h / 2), (right, y + h / 2))
+
+    # 三个只读输入
+    by, bh, bw = 4, 7, 18
+    _box(ax, 26, by, bw, bh, "官方答案\n仅评测比对", "#F4F4F4", "#8A8A8A", dashed=True)
+    _box(ax, 52, by, bw, bh, "符号表\nTS 38.331", "#F7F3E8", "#B8860B")
+    _box(ax, 78, by, bw, bh, "约束规则\ntools/rules/*.json", "#EEF7EE", "#2E8B57")
+
+    _arrow(ax, (26 + bw, by + bh), (81 + w / 2, y), dashed=True)
+    _arrow(ax, (52 + bw, by + bh), (65 + w / 2, y))
+    _arrow(ax, (78 + bw / 2, by + bh), (65 + w * 0.78, y))
+
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIGDIR, "fig1-pipeline.png"), dpi=220)
+    plt.close(fig)
+
 
 
 def build_blindset():
@@ -98,6 +158,7 @@ def build_l3():
 def main():
     os.makedirs(FIGDIR, exist_ok=True)
     set_style()
+    build_pipeline()
     build_blindset()
     build_l3()
 
