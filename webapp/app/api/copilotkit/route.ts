@@ -34,7 +34,19 @@ function anthropicBase(raw?: string) {
 }
 
 // 本地代理把回复拆成多个 text block；在这里合并成一段，避免界面被切成碎片。
+// 同时关闭 thinking：推理模型的 thinking 块会被前端丢弃，等待期间界面看起来“一直加载不出字”。
 const mergedFetch: typeof fetch = async (input, init) => {
+  if (init?.body && typeof init.body === "string") {
+    try {
+      const body = JSON.parse(init.body);
+      if (body && typeof body === "object" && body.stream && !body.thinking) {
+        body.thinking = { type: "disabled" };
+        init = { ...init, body: JSON.stringify(body) };
+      }
+    } catch {
+      /* 非 JSON 请求保持原样 */
+    }
+  }
   const res = await fetch(input as RequestInfo, init);
   return mergeTextStreamResponse(res);
 };
