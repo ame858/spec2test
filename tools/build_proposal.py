@@ -1,7 +1,7 @@
 """按官方模板生成方案 DOCX，并用 Word 导出 PDF。
 
 用法：py -3 tools/build_proposal.py
-输出：docs/proposal/Spec2Test-方案.docx / .pdf
+输出：docs/proposal/VeriSpec-竞赛方案.docx / .pdf
 """
 import os
 import json
@@ -19,8 +19,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TPL = os.path.join(ROOT, "_scratch", "notice", "tpl.docx")
 OUTDIR = os.path.join(ROOT, "docs", "proposal")
 FIGDIR = os.path.join(OUTDIR, "figs")
-DOCX = os.path.join(OUTDIR, "Spec2Test-方案.docx")
-PDF = os.path.join(OUTDIR, "Spec2Test-方案.pdf")
+DOCX = os.path.join(OUTDIR, "VeriSpec-竞赛方案.docx")
+PDF = os.path.join(OUTDIR, "VeriSpec-竞赛方案.pdf")
 
 BODY_FONT = "宋体"
 HEAD_FONT = "宋体"
@@ -209,16 +209,52 @@ def remove(p):
     p._element.getparent().remove(p._element)
 
 
+def remove_template_callout(doc, marker="更新整个目录"):
+    """删除官方模板目录页的编辑提示气泡，避免进入最终交付物。"""
+    for node in list(doc.element.iter()):
+        if node.tag != qn("w:t") or marker not in (node.text or ""):
+            continue
+        container = node
+        while container is not None and not container.tag.endswith("AlternateContent"):
+            container = container.getparent()
+        if container is not None and container.getparent() is not None:
+            container.getparent().remove(container)
+            return True
+    return False
+
+
+def configure_toc_styles(doc):
+    """压缩目录样式，避免最后两个条目单独溢出到第二页。"""
+    for name in ("toc 1", "toc 2", "toc 3"):
+        try:
+            style = doc.styles[name]
+        except KeyError:
+            continue
+        style.font.name = BODY_FONT
+        style.font.size = Pt(10)
+        style.paragraph_format.space_before = Pt(0)
+        style.paragraph_format.space_after = Pt(0)
+        style.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+        r_pr = style._element.get_or_add_rPr()
+        r_fonts = r_pr.find(qn("w:rFonts"))
+        if r_fonts is None:
+            r_fonts = OxmlElement("w:rFonts")
+            r_pr.append(r_fonts)
+        r_fonts.set(qn("w:eastAsia"), BODY_FONT)
+
+
 def main():
     os.makedirs(OUTDIR, exist_ok=True)
     doc = Document(TPL)
+    remove_template_callout(doc)
+    configure_toc_styles(doc)
     paras = list(doc.paragraphs)
 
     # --- 封面 ---
     cover = {
         12: "团队名称：Myun（个人参赛）",
         13: "参赛编号：AIC-2026-____________",
-        14: "作品名称：Spec2Test：自证式测试意图编译器",
+        14: "作品名称：VeriSpec 可验证的测试意图编译器",
         19: "日期：2026 年 11 月",
     }
     for idx, text in cover.items():
@@ -239,13 +275,14 @@ def main():
     brief = (
         "3GPP 一致性测试用例依赖工程师从规范中手抄条款、拼装步骤、填写 ASN.1 字段；"
         "规范每次改版都要重核，字段漏填、消息不存在、测试目的未覆盖往往到联调才暴露。"
-        "大模型能生成，但无法被机器判错。Spec2Test 把规范条款编译成结构化测试意图："
-        "测试步骤、消息序列与 IE 字段，再用确定性校验器逐条判定——消息是否存在（R1）、"
-        "字段是否属于该消息（R2）、每个测试目的是否被步骤覆盖（R3）。校验器只读符号表与规则，"
-        "不调用模型；不合格拒收，信息不足弃权。当前在 TS 38.523-1 §6.7 的 8 个 NR NTN "
-        "用例上完成闭环：结构合法 8/8，注入 31 条缺陷全部检出，官方答案零误报；"
-        "另用真实模型输出标注 19 条错误，范围内 R1/R2/R3 16/16 检出。"
-        "每条结论可回指条款与字段，可导出 Markdown/JSON，供归档、评审与 CI 回归。"
+        "VeriSpec 面向 6G 标准持续演进，把 3GPP 条款编译成结构化测试意图，并为每个结论给出"
+        "机器可读的保证范围。模型负责生成与修复；独立校验器检查消息存在性（R1）、字段归属（R2）、"
+        "测试目的引用（R3）、首个 NTN 取值语义切片（R4），并新增字段层级（R5）与顺序/依赖（R6）"
+        "两类数据驱动约束。结果分为范围内已验证、已证伪和证据不足，"
+        "同时列出尚未校验的时序、定时或条件。当前在 TS 38.523-1 §6.7 的 8 个 NR NTN 用例上闭环："
+        "结构合法 8/8，注入缺陷 31/31 检出，真实错误集 16/19 检出；三类语义分层样本开发集"
+        "12/12 缺陷检出、6 个控制零误报，独立样本集 8/8 缺陷检出、3 个控制零误报。"
+        "同一流水线已迁移到 TS 28.105 AI/ML 管理域，用于验证面向 6G 的跨域适配路径。"
     )
     p = body_par(doc, brief, indent=True)
     paras[42]._element.addprevious(p._p)
@@ -257,17 +294,16 @@ def main():
     # ================= 正文 =================
     heading(doc, "一、产品概述", 1)
     heading(doc, "（一）产品名称", 2)
-    body_par(doc, "**Spec2Test：自证式测试意图编译器**。名称中的三个词各对应一项事实："
-                  "**Spec**——输入是 3GPP 规范正文，不是需求文档；**编译器**——输出是结构化、"
-                  "可被判定的中间表示（IR），不是散文；**自证式**——生成之后由确定性校验器检查并给出"
-                  "违规位置，而不是让模型自评。")
+    body_par(doc, "**VeriSpec 可验证的测试意图编译器**。输入是 3GPP 规范条款，输出是结构化中间表示（IR）"
+                  "及其保证范围。系统不把“校验器没有报错”扩展成“整体符合规范”，而是明确记录已经检查、"
+                  "已经证伪和仍需人工判断的内容。")
     heading(doc, "（二）项目定位", 2)
-    body_par(doc, "一句话：**把 3GPP 测试规范里的“条款”，编译成可执行的“测试意图”，并在交付前自证对错。**")
-    body_par(doc, "必须先说清一个前提，因为它决定本产品的全部叙事：**6G 尚未标准化**。"
+    body_par(doc, "一句话：**面向 6G 标准持续演进，把 3GPP 条款编译成可验证的测试意图，并把保证边界随产物一起交付。**")
+    body_par(doc, "6G 尚未形成可直接用于一致性测试的完整规范，因此当前选择 Rel-19 NTN 与 AI/ML 管理作为"
+                  "6G 前置技术验证场。"
                   "截至 2026 年 10 月，3GPP Rel-20 仍处 Open 状态，首个 6G 规范的功能冻结按公开时间表"
-                  "约在 2028 年 12 月；2026 年不存在 6G 一致性测试规范。本作品**不宣称“为 6G 生成用例”**，"
-                  "而是在唯一成熟的规范体系（NR Rel-17/18/19）上做可复现验证，并论证方法对规范代际变化的"
-                  "结构性鲁棒性。当前切片为 TS 38.523-1 §6.7 NR NTN 空闲态小区选择/重选的 8 个用例。")
+                  "约在 2028 年 12 月。项目不宣称已经覆盖 6G 用例，而是验证未来标准工程需要的条款编译、"
+                  "确定性判定、证据追溯和跨域适配机制。当前主切片为 TS 38.523-1 §6.7 的 8 个 NR NTN 用例。")
     body_par(doc, "**6G 冻结后迁移什么**：不是现在的 8 个用例，而是“规范条款 → 可执行测试意图 → "
                   "确定性校验 → 字段级证据”这条流水线。具体接三个方向：NTN 测试、AI 空口测试、"
                   "网络自动化测试；AI 模型性能与射频指标不归本工具判。详见第五节。")
@@ -281,15 +317,14 @@ def main():
     body_par(doc, "注：以上为行业角色的结构性描述，未指向任何具体厂商；尚未获得客户名称、价格或试点证明。", indent=False, size=Pt(9))
 
     heading(doc, "（四）和“把条款贴给大模型”的区别", 2)
-    body_par(doc, "通用大模型可以写出一段看起来合理的测试步骤，但产物无法被机器判错。Spec2Test 的输出先过"
+    body_par(doc, "通用大模型可以写出一段看起来合理的测试步骤，但产物无法被机器判错。VeriSpec 的输出先过"
                   "确定性校验器：不合格就**拒收**，不写入结果；信息不足就**弃权**，不生成 IE 字段内容。"
-                  "每条结论可回指条款与字段；违规时给出 R1/R2/R3 路径。这不是“更像人写的”，而是"
-                  "“更敢签字”。")
+                  "校验后还会列出未验证内容。评审人员看到的是一份有边界的证据，而不是一个笼统的“通过”。")
 
     heading(doc, "二、技术方案与实现质量", 1)
     heading(doc, "（一）总体架构", 2)
     picture(doc, os.path.join(FIGDIR, "fig1-pipeline.png"), 15.0,
-            "图 1  Spec2Test 链路：单向、无环；校验器只读 IR 与符号表，不调用模型")
+            "图 1  VeriSpec 链路：单向、无环；校验器只读 IR 与符号表，不调用模型")
     body_par(doc, "链路单向、无环，每一段都可单独替换。三条设计约束写在代码结构里，不是口头承诺：")
     bullet(doc, "**校验器只读 IR，不读自然语言、不调模型**（ADR-0002）。若允许模型参与校验，“自证”就退化为模型自评。")
     bullet(doc, "**输入侧与答案侧物理隔离**：评测时只把 inputs 送进模型，answers 仅用于比对。")
@@ -317,13 +352,18 @@ def main():
           widths=[3.2, 6.8, 5.0])
 
     heading(doc, "（四）关键机制三：确定性校验器（核心）", 2)
-    body_par(doc, "校验器是产品的命门，也是“自证式”三个字的全部重量所在。它不调用任何模型，只做三件事：")
+    body_par(doc, "校验器不调用模型。当前实现六类确定性检查，其中 R4/R5/R6 是三类可执行语义切片：")
     table(doc,
           ["规则", "检查内容", "判错的后果"],
           [["R1 消息存在", "IR 中的消息名是否在符号表中；非空、非物理层/NAS 的写法一律判", "生成了不存在的消息 → 拒收"],
            ["R2 字段合法", "ies[].name 的叶子名是否属于该消息的 ASN.1 字段（含人工复核的嵌套/别名）", "张冠李戴的 IE → 拒收"],
-           ["R3 覆盖完整", "每条测试目的是否被至少一个步骤引用", "测试目的没被验证 → 拒收"]],
-          widths=[3.2, 7.8, 4.0])
+           ["R3 覆盖完整", "每条测试目的是否被至少一个步骤引用", "测试目的没被验证 → 拒收"],
+           ["R4 取值语义", "cellBarredNTN 的缺失、notBarred、barred 是否与 TP 取值和驻留行为一致", "字段合法但语义写反 → 拒收并给出反例"],
+           ["R5 字段层级", "字段是否位于规范允许的消息与嵌套路径（如 ue-Identity → PagingRecord）", "字段存在但层级错 → 拒收并给出声明路径/允许路径/反例"],
+           ["R6 顺序依赖", "Paging 是否先于 SIB25/SIB4；重选目的是否具备 SIB4 及载频字段", "单条消息都合法但整体流程错 → 拒收或证据不足"]],
+          widths=[3.0, 8.0, 4.0])
+    body_par(doc, "R5/R6 的规则不写在校验器分支里，而是配置在 tools/rules/*.json；每条规则记录规范条款、"
+                  "适用范围和 unverified 边界。新增同类规则只改 JSON，不改主流程。")
     body_par(doc, "符号表来自 TS 38.331 的 ASN.1（半自动抽取字段路径 + 人工筛选），**明确禁止用模型生成符号表**——"
                   "否则校验器自身会错，“确定性”就成了空话。当前符号表覆盖 15 个消息；LTE 条目只保证 R1，"
                   "R2 跳过不完整字段集。")
@@ -334,20 +374,44 @@ def main():
           [["改动前校验器", "2", "17", "10%", "2/16", "0/3"],
            ["当前校验器", "16", "3", "84%", "**16/16**", "0/3"]],
           widths=[2.8, 2.0, 2.0, 2.0, 4.2, 2.0], font=Pt(8))
-    body_par(doc, "3 条漏检全部是校验器未声明的范围：方向取值（N/A）、步骤顺序（Paging 晚于 SIB25）、"
-                  "消息完整性（缺 SIB4）。不把范围外漏检混进检出率。改动前 R1 只检查 RRC/SIB/MIB/Paging 前缀，"
+    body_par(doc, "原 3 条漏检都属于校验器当时未声明的范围：方向取值（N/A）、步骤顺序（Paging 晚于 SIB25）、"
+                  "消息完整性（缺 SIB4）。新增 R6 已把后两类纳入配置切片，但 19 条真实错误集尚未按新规则重跑，"
+                  "总检出率仍按 16/19 报，不追认未重跑的提升。不把范围外漏检混进检出率。改动前 R1 只检查 RRC/SIB/MIB/Paging 前缀，"
                   "漏掉“System Information (...)”“TN NR Cell 10 configured...”“E-UTRA SIB1”“NR SIB1”"
                   "等把说明文字/字段名当消息名的真实错误；改动前 R2 只要字段名在全局 ASN.1 集合里就放过，"
                   "无法发现“字段放错消息”。这两处已在当前版本修正。")
     body_par(doc, "本测试还在**产品自己的真实输出** 6.7.1.5 中查到一条错放字段（distanceThresh-r17 放进 SIB2）；"
                   "已用同一校验器反馈重生成并修正快照。这是“校验器真的会拒收自己”的证据，不是只测模板。")
-    picture(doc, os.path.join(FIGDIR, "fig3-blindset.png"), 12.0,
+    heading(doc, "（五）语义变异集与保证范围", 2)
+    body_par(doc, "R1–R3 只能发现名称与引用问题。为验证“字段和枚举都合法，但测试结论写反”的高风险错误，"
+                  "项目从 6.7.1.3 官方答案构造受控语义变异，不调用模型，不改变其他条件。")
+    table(doc,
+          ["样本", "变异", "R1–R3", "R4", "结果"],
+          [["缺失状态反转", "Not present → notBarred", "通过", "检出", "已证伪"],
+           ["可驻留状态反转", "notBarred → barred", "通过", "检出", "已证伪"],
+           ["禁止驻留状态反转", "barred → notBarred", "通过", "检出", "已证伪"],
+           ["预期行为反转", "TP2 camps → no camping", "通过", "检出", "已证伪"],
+           ["官方答案控制样本", "无变异", "通过", "通过", "范围内已验证"],
+           ["缺少声明控制样本", "删除第三个取值", "通过", "不猜测", "显示未验证"]],
+          widths=[3.0, 4.6, 2.0, 2.0, 3.4], font=Pt(8.5))
+    body_par(doc, "结果为 4/4 语义缺陷检出、2 个控制样本零误报。该结果只覆盖 cellBarredNTN 三态语义，"
+                  "不能外推为全协议语义正确。产品把完整协议时序与定时约束继续列为未验证。")
+    body_par(doc, "R5/R6 使用同一套三态裁决。R5 从 Paging/SIB1/SIB4 三个真实缺陷构造层级样本；"
+                  "R6 从 Paging→SIB25/SIB4 顺序与 6.7.1.5/6 异频重选依赖构造样本。")
+    table(doc,
+          ["规则族", "开发集", "独立样本集", "控制误报"],
+          [["R4 取值—行为", "4/4", "3/3", "0"],
+           ["R5 字段层级", "4/4", "2/2", "0"],
+           ["R6 顺序与依赖", "4/4", "3/3", "0"]],
+          widths=[4.2, 3.4, 3.6, 3.0], font=Pt(8.5))
+    body_par(doc, "只给叶子名、无法判断层级的输入返回“证据不足”，不猜测；同一 st 内的并行步骤不算顺序冲突。"
+                  "独立样本集与开发集同日编写，不是实现前预注册，对外只称“独立样本”。")
+    picture(doc, os.path.join(FIGDIR, "fig2-blindset-clean.png"), 12.0,
             "图 2  真实错误集盲测：19 条真实模型错误，改动前 2/19，当前 16/19")
-    body_par(doc, "已知漏检（边界，不计入核心 19 条）：（1）ue-Identity 作为 Paging 顶层 IE——符号表把嵌套字段拍平，"
-                  "R2 目前不区分顶层/嵌套；（2）ntn-Config 放在 NR SIB1 下——消息名本身被 R1 拒收，整条输出不通过，"
-                  "但字段错位未被单独指出。", size=Pt(10))
+    body_par(doc, "已知边界：R5 只判定声明了路径的 IR，只有叶子名时返回证据不足；R6 只覆盖上述配置切片，"
+                  "不代表完整协议时序与定时器语义。", size=Pt(10))
 
-    heading(doc, "（五）评测方法：遮住答案，逐例公示", 2)
+    heading(doc, "（六）评测方法：遮住答案，逐例公示", 2)
     body_par(doc, "首期基准取自 TS 38.523-1 §6.7，共 14 个用例，按过程类型异质取样 8 个。官方答案侧规模："
                   "**59 个步骤、25 张信令表、42 个叶子字段**。指标定义如下；**不报平均数**，因为 8 例无统计意义。")
     table(doc,
@@ -362,7 +426,7 @@ def main():
                   "（检索裁剪 / 结构化 IR / 校验器）。基线精确 L3 全 0，不是“什么都没写”，而是字段名不带 -rNN "
                   "版本后缀、或带路径前缀，与 gold 的精确名不同；relaxed 口径去掉路径前缀与 -rNN 后，基线并不弱。"
                   "因此产品优势表述为“ASN.1 精确 + 确定性可校验 + 允许弃权”，而不是“语义猜得更准”。")
-    picture(doc, os.path.join(FIGDIR, "fig2-l3.png"), 14.0,
+    picture(doc, os.path.join(FIGDIR, "fig3-l3-clean.png"), 14.0,
             "图 3  逐例 L3：不报平均数（n=6；6.7.1.1 原文 None，6.7.1.4 弃权）")
     table(doc,
           ["用例", "产品 L3（精确）", "基线 L3（精确）", "基线 L3（relaxed）"],
@@ -375,7 +439,7 @@ def main():
            ["6.7.1.6", "0.625", "0.000", "0.250"]],
           widths=[2.6, 4.0, 4.0, 4.4], font=Pt(8))
 
-    heading(doc, "（六）实现质量", 2)
+    heading(doc, "（七）实现质量", 2)
     bullet(doc, "**可复现**：提供复现脚本（scripts/），完整流程见附录；评测脚本开源，任何人可用自己的模型跑出可比结果。")
     bullet(doc, "**可替换**：模型调用收敛到单一入口，支持本地代理 / OpenAI 兼容 / Anthropic 官方三种通道，换厂商不改业务代码。")
     bullet(doc, "**可审计**：每次生成记录实际模型名、温度、输入摘要；分数默认标注“遮答案”。")
@@ -384,10 +448,11 @@ def main():
                   "页面检查 → gold 0 违规 / 缺陷 31/31 / 真实错误盲测快照断言。前端为 React 构建产物，断网可用。")
 
     heading(doc, "三、创新点与差异化", 1)
-    body_par(doc, "**创新点一：规范即标准答案。** 不从需求文档或模板出发，而是把 3GPP 条款本身作为 oracle；"
-                  "评测时遮住答案，输入侧与答案侧物理隔离。**创新点二：确定性闸门。** 生成之后由 R1/R2/R3 逐条判定，"
-                  "不合格拒收、信息不足弃权；校验器不调用模型，避免“模型自评”。**创新点三：真实错误集盲测。** "
-                  "不只报自建注入模板的 31/31，还用真实模型输出标注 19 条错误，公开范围内 16/16、范围外 0/3 的边界。")
+    body_par(doc, "核心创新是**把保证边界作为测试意图的一部分交付**。第一，规范条款被编译为可校验 IR，"
+                  "评测时输入与官方答案物理隔离。第二，R1–R6 由独立确定性校验器执行，模型不能修改判定规则。"
+                  "第三，每次结果同时列出已检查、冲突反例和未验证维度，避免把局部无报错包装成整体符合规范。"
+                  "证据包括注入缺陷 31/31、真实模型错误 16/19，以及三类语义分层样本：开发集 12/12、独立集 8/8、"
+                  "控制样本零误报。")
     table(doc,
           ["竞品类别", "能否生成测试意图", "能否自动判错", "能否复现分数", "证据来源"],
           [["① 通用大模型直接 prompt", "是（本作品实测基线）", "否：无校验环节", "部分：本作品可复跑该基线", "本作品实测"],
@@ -420,14 +485,14 @@ def main():
                   "可确定的是，规范每轮 release 均有成批用例新增与修订，凡参与该环节的组织都承担这部分工作量；"
                   "市场空间取决于参与该环节的组织数，该数未获取。")
 
-    heading(doc, "五、6G 相关性：冻结后迁移什么", 1)
-    body_par(doc, "口径：6G 尚未标准化。项目基线采用“首个 6G 规范冻结约 2028-12”的公开时间表；本作品当前只在 "
-                  "NR Rel-19 上验证，不宣称 6G 已实现。迁移的不是现在的 8 个用例，而是“规范条款 → 可执行测试意图 → "
-                  "确定性校验 → 字段级证据”这条方法与流水线。")
+    heading(doc, "五、面向 6G 标准演进的技术路线", 1)
+    body_par(doc, "项目当前在 Rel-19 上验证，因为 6G 一致性测试规范尚未形成。Rel-19 NTN 与 AI/ML 管理分别验证"
+                  "空天地融合流程和 AI 原生网络管理流程。两者共享条款编译、测试意图、确定性判定和保证范围，"
+                  "用于降低新 Release 与新技术域进入测试体系时的人工重核成本。")
     table(doc,
           ["6G 方向", "3GPP 里的当前对应物", "本作品已有的同构物", "6G 冻结后要补的"],
           [["NTN 测试", "TS 38.523-1 §6.7 NR NTN 空闲态小区选择/重选（当前 8 例）",
-            "条款解析 → IR → 步骤/消息/IE → R1/R2/R3 → 逐例证据",
+            "条款解析 → IR → 步骤/消息/IE → R1–R6 → 保证范围与反例",
             "新 release 的 38.523/38.331 符号表；6G NTN 新流程用例切片"],
            ["AI 空口测试", "Rel-18 AI/ML for NR 研究、Rel-19 CSI/波束/定位的 AI/ML 规范化推进",
             "“测试目的 → 测试意图”的表达层；IE/字段/步骤覆盖的确定性校验",
@@ -450,7 +515,9 @@ def main():
            ["样本量小", "L3 共 42 个叶子字段，单例最低 2 个", "不报均值，只报逐例"],
            ["L2 不可用", "全库仅 16 个消息交换", "序列一致性只作定性展示"],
            ["符号表覆盖有限", "15 个消息；LTE 只做 R1", "未覆盖消息的 R2 跳过，可能漏检"],
-           ["真实错误集仍非第三方", "19 条由作者标注，范围内 16/16", "不是独立盲测；范围外 3 条漏检已公示"],
+           ["语义切片窄", "R5 只判声明路径；R6 只覆盖 Paging/SIB25/SIB4 与 6.7.1.5/6 依赖", "不代表完整协议时序与定时器语义"],
+           ["真实错误集仍非第三方", "19 条由作者标注，范围内 16/16；R5/R6 新增切片未重跑该集合", "不是独立盲测；范围外 3 条漏检已公示"],
+           ["留出集非预注册", "独立样本集与开发集同日编写", "只能称“独立样本”，不能称“预注册留出集”"],
            ["无知识产权", "无专利/软著", "靠可复现性担保"],
            ["未覆盖全链路", "未对接真实 TTCN-3 工具链、未输出 TTCN-3 代码", "距商用产品有明确差距"],
            ["团队规模小", "1 人；兼职投入；外部评审未完成", "迭代速度与背书受限"]],
@@ -468,13 +535,18 @@ def main():
           [["py -3 tools/validate.py data/gold_ir data/symbols/rrc_symbols.json data/validate/gold.json", "官方答案误报检查（应为 0）"],
            ["py -3 tools/inject.py data/gold_ir data/defects && py -3 tools/validate.py data/defects ...", "缺陷注入与检出（31/31）"],
            ["py -3 tools/blindset.py", "真实错误集盲测（写 results/blindset/）"],
+           ["py -3 tools/build_semantic_set.py && py -3 tools/semantic_set_eval.py", "三类语义分族评测（写 results/semantic/set_report.json）"],
            ["bash scripts/verify_clean.sh", "干净克隆自检（页面 + gold + 缺陷 + 盲测快照）"]],
           widths=[10.5, 4.5], font=Pt(8.5))
     heading(doc, "（二）指标口径与证据清单", 2)
     bullet(doc, "L1 = 8/8；逐例允许空 message；弃权例也计结构合法。")
-    bullet(doc, "L3 分母 7 例（6.7.1.1 原文为 None）；只衡量字段召回，不衡量取值正确；relaxed 仅作诊断。")
+    bullet(doc, "L3 分母 7 例（6.7.1.1 原文为 None）；衡量字段召回。取值与行为正确性由当前 R4 切片单独衡量。")
     bullet(doc, "缺陷注入 31/31：自建 4 类模板（改名/清 TP/删 TP 步骤/塞假消息）；修正 4 条无效注入后重跑。")
     bullet(doc, "官方答案误报 0/8；真实错误集 16/19，范围内 16/16，范围外 0/3。")
+    bullet(doc, "R4 受控语义变异集：4/4 缺陷检出，2 个控制样本零误报；范围仅限 cellBarredNTN 三态语义。")
+    bullet(doc, "R5 层级样本：开发集 4/4、独立集 2/2，控制零误报；只判定声明了路径的 IR，叶子名返回证据不足。")
+    bullet(doc, "R6 顺序/依赖样本：开发集 4/4、独立集 3/3，控制零误报；仅覆盖 Paging/SIB25/SIB4 与 6.7.1.5/6 依赖切片。")
+    bullet(doc, "分族报告不合并总分；insufficient 不计入通过，也不计入误报。")
     bullet(doc, "可复现边界：页面与快照可复现；模型生成需同模型同温度，L3 会波动。")
     heading(doc, "（三）文件索引", 2)
     table(doc,
@@ -485,6 +557,8 @@ def main():
            ["docs/6G-RELEVANCE.md", "6G 冻结后迁移对象一页"],
            ["docs/adr/", "决策记录：6G 定位、遮答案评测、规范不重分发、L3 主指标"],
            ["tools/", "解析器、IR 解析、生成、基线、校验、评分、盲测"],
+           ["tools/rules/", "R5/R6 数据驱动约束规则（条款、允许路径、未验证边界）"],
+           ["docs/DEMO-90S.md", "90 秒收尾演示脚本"],
            ["scripts/", "一键复现、干净克隆验收"]],
           widths=[5.5, 9.5], font=Pt(8.5))
     heading(doc, "（四）真实错误集 19 条（摘要）", 2)
@@ -511,7 +585,7 @@ def main():
                   "截至提交日未完成，故不作为已获得的外部背书。")
 
     # --- 元数据 ---
-    doc.core_properties.title = "Spec2Test：自证式测试意图编译器"
+    doc.core_properties.title = "VeriSpec 可验证的测试意图编译器"
     doc.core_properties.subject = "人工智能+6G 青年创新创业大赛·创新产品赛道·技术方案"
     doc.core_properties.author = "Myun"
     doc.save(DOCX)

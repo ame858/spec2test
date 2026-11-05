@@ -7,7 +7,8 @@
 - [NARRATIVE.md](NARRATIVE.md)：一页评委叙事（初赛）
 - [PITCH.md](PITCH.md)：5 分钟演示脚本（简版）
 - [SUBMISSION.md](SUBMISSION.md)：初赛提交规范与评分口径
-- [proposal/VeriSpec-技术方案.pdf](proposal/VeriSpec-技术方案.pdf)：技术方案 PDF（参赛提交用）
+- [proposal/VeriSpec-竞赛方案.pdf](proposal/VeriSpec-竞赛方案.pdf)：技术方案 PDF（参赛提交用，14 页）
+- [proposal/VeriSpec-技术方案.md](proposal/VeriSpec-技术方案.md)：技术方案 markdown 源
 - [DEPLOY.md](DEPLOY.md)：云端单端口部署（WorkBuddy 启动命令与上传排除）
 - [JUDGE-GUIDE.md](JUDGE-GUIDE.md)：评委向指引规范（强制）
 - [PLAN.md](PLAN.md)：项目规划书
@@ -47,6 +48,7 @@
 
 - [DEMO.md](DEMO.md)：6.5 分钟演示脚本
 - [DEMO-SCRIPT.md](DEMO-SCRIPT.md)：录屏版脚本
+- [DEMO-90S.md](DEMO-90S.md)：90 秒收尾演示脚本（R5/R6 + 边界）
 
 ## 本地环境
 
@@ -57,3 +59,5 @@
 
 - [adr/](adr/)：架构决策记录（0001–0009）
 - [superpowers/specs/](superpowers/specs/)：实现规格
+- [superpowers/specs/2026-11-05-verispec-closeout-spec.md](superpowers/specs/2026-11-05-verispec-closeout-spec.md)：收尾实现规格（三类规则/三态/样本/UI/DoD）
+- [superpowers/plans/2026-11-05-verispec-competition-closeout.md](superpowers/plans/2026-11-05-verispec-competition-closeout.md)：竞赛收尾方案（R5/R6/数据驱动约束/评测/演示）
