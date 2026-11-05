@@ -12,8 +12,8 @@
 
 - [ ] `webapp/PRODUCT.md:11-13` Users 段只保留评委，删除三个次要受众。
 - [ ] `webapp/PRODUCT.md:24` Positioning 加入主构句：「用 AI 生成针对 AI 网元的测试意图」。
-- [ ] `docs/NARRATIVE.md:49-52` 「谁会用」改为「能力可迁移的场景」，不点名角色。
-- [ ] `docs/NARRATIVE.md:54-57` 「走到哪」把第二域从"下一步"改为"已做迁移实验"。
+- [ ] `docs/archive/2026-10/NARRATIVE.md:49-52` 「谁会用」改为「能力可迁移的场景」，不点名角色。
+- [ ] `docs/archive/2026-10/NARRATIVE.md:54-57` 「走到哪」把第二域从"下一步"改为"已做迁移实验"。
 - [ ] `docs/6G-RELEVANCE.md` 迁移对象补上 TS 28.105 §6.2c.2 + §7，并注明判据降级。
 - [ ] 网页端不新增任何受众说明；`webapp/views/AboutView.tsx:251` 原句保留。
 
@@ -47,7 +47,7 @@
 - [ ] 采集四项数字：R1/R2/R3 通过率、判定覆盖率、人工复核一致率、符号表建设工时。
 - [ ] 主指标：判定覆盖率 × 人工复核一致率。
 - [ ] 写 `docs/MIGRATION-REPORT.md`（一页），含判据降级说明与失败模式清单。
-- [ ] `docs/DEMO.md` 增加 30 秒切域片段。
+- [ ] `docs/archive/2026-10/DEMO.md` 增加 30 秒切域片段。
 
 ---
 

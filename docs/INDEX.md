@@ -4,15 +4,11 @@
 
 ## 定位与提交
 
-- [NARRATIVE.md](NARRATIVE.md)：一页评委叙事（初赛）
-- [PITCH.md](PITCH.md)：5 分钟演示脚本（简版）
 - [SUBMISSION.md](SUBMISSION.md)：初赛提交规范与评分口径
 - [proposal/VeriSpec-竞赛方案.pdf](proposal/VeriSpec-竞赛方案.pdf)：技术方案 PDF（参赛提交用，14 页）
 - [proposal/VeriSpec-技术方案.md](proposal/VeriSpec-技术方案.md)：技术方案 markdown 源
 - [DEPLOY.md](DEPLOY.md)：云端单端口部署（WorkBuddy 启动命令与上传排除）
 - [JUDGE-GUIDE.md](JUDGE-GUIDE.md)：评委向指引规范（强制）
-- [PLAN.md](PLAN.md)：项目规划书
-- [SCHEDULE.md](SCHEDULE.md)：修复与排期
 
 ## 架构与实现
 
@@ -41,19 +37,14 @@
 ## 前端与设计
 
 - [DESIGN.md](DESIGN.md)：视觉与布局规范（webapp/DESIGN.md 为准）
-- [CHAT-CHECKLIST.md](CHAT-CHECKLIST.md)：对话页交互清单
-- [CHAT-PATTERNS.md](CHAT-PATTERNS.md)：开源聊天界面交互取证
 
 ## 演示
 
-- [DEMO.md](DEMO.md)：6.5 分钟演示脚本
-- [DEMO-SCRIPT.md](DEMO-SCRIPT.md)：录屏版脚本
 - [DEMO-90S.md](DEMO-90S.md)：90 秒收尾演示脚本（R5/R6 + 边界）
 
 ## 本地环境
 
 - [LOCAL-PROXY.md](LOCAL-PROXY.md)：本地代理与流式碎片归一化
-- [P1-REPORT.md](P1-REPORT.md)：P1 报告
 
 ## 决策与规格
 
@@ -64,5 +55,8 @@
 
 ## 归档与工具
 
-- [archive/](archive/)：旧命名方案、旧图与历史快照（不作为当前提交依据）
+- [archive/2026-10/](archive/2026-10/)：早期叙事、计划、演示脚本、聊天规格与 P1 报告
+- [archive/proposal/](archive/proposal/)：旧命名方案、旧版 PDF 与旧图
 - [../tools/README.md](../tools/README.md)：tools 主链 / 评测 / 一次性脚本分组
+
+归档目录只用于追溯，不作为当前提交依据。

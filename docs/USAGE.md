@@ -97,7 +97,7 @@ L3 召回受输入信息量限制（见 `docs/EVAL.md`）。我们不报平均�
 不能，因为 6G 规范化 2028-12 才冻结，目前不存在可测规范。本系统在 NR Rel-19 上验证，方法对规范代际变化同构（见 `docs/adr/0001`）。
 
 **Q：我只有 Claude/OpenAI 的 key，能跑吗？**
-能。模型调用统一收敛在 `tools/llm.py`，支持代理 / OpenAI 兼容 / Anthropic 官方三种通道，用 `LLM_PROVIDER` 切换（见 `docs/P1-REPORT.md`）。
+能。模型调用统一收敛在 `tools/llm.py`，支持代理 / OpenAI 兼容 / Anthropic 官方三种通道，用 `LLM_PROVIDER` 切换（见 `docs/archive/2026-10/P1-REPORT.md`）。
 
 ## 五、一分钟上手
 

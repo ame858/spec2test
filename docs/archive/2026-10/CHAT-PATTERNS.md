@@ -98,7 +98,7 @@ const scrollToBottom = () => {
 
 `disabled` 会丢焦点与光标位置，恢复后光标回到开头——这正是本项目之前修掉的那个 bug。
 
-## 3. 与 `docs/CHAT-CHECKLIST.md` 的逐条对照
+## 3. 与 `CHAT-CHECKLIST.md` 的逐条对照
 
 对照对象：`web/assets/chat.js`（当前实现）。
 

@@ -4,7 +4,7 @@
 ```
 tools/     核心链路（唯一入口，纯 Python，无 Web 框架）
 docs/      决策与报告（ADR、基线、评测定义）
-docs/writing/  方案书/简介/视频脚本草稿（只放文字产出）
+docs/archive/2026-10/writing/  早期方案书/简介/视频脚本草稿（只放文字产出）
 scripts/   复现与环境脚本（一键跑通）
 data/      运行产物（不入库）
 ```

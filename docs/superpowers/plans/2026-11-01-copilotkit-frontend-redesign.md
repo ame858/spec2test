@@ -1700,7 +1700,7 @@ git commit -m "test(webapp): Playwright 冒烟与卡片回归"
 **Files:**
 - Modify: `scripts/serve.py`（去掉 `web/index.html` 强依赖）
 - Modify: `start.bat`
-- Modify: `README.md`、`docs/WEB-SPEC.md`、`docs/DEMO-SCRIPT.md`
+- Modify: `README.md`、`docs/WEB-SPEC.md`、`docs/archive/2026-10/DEMO-SCRIPT.md`
 - Delete: `app/`、`web/`
 
 - [ ] **Step 1: 让 Python 不再要求 web/index.html**
@@ -1758,7 +1758,7 @@ git rm -r app web
 - [ ] **Step 4: 更新文档**
 
 - `docs/WEB-SPEC.md`：路由表改成 `/`、`/data`、`/eval`、`/api`、`/about`、`/case/[id]`；注明 UI 由 :3000 提供，Python 只提供 API 与静态数据。
-- `docs/DEMO-SCRIPT.md`：按新 IA 重写步骤（打开 :3000 → 对话里跑 6.7.1.3 → 展示运行卡 → 发一条 HITL 取消 → 看结果卡）。
+- `docs/archive/2026-10/DEMO-SCRIPT.md`：按新 IA 重写步骤（打开 :3000 → 对话里跑 6.7.1.3 → 展示运行卡 → 发一条 HITL 取消 → 看结果卡）。
 - `README.md`：快速开始改为“`start.bat` 或分别启动 `scripts/serve.py` 与 `webapp`”。
 
 - [ ] **Step 5: 全量验证**
