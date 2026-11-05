@@ -61,6 +61,15 @@ type ExplainFile = {
 
 type OutStep = { st: number | string; actor?: string; direction?: string; message?: string; tp_ref?: number[] };
 type OutMsg = { message?: string; ies?: IeField[]; table_ref?: string; derivation_path?: string };
+type AssuranceItem = { rule?: string; dimension: string; claim?: string; reason?: string };
+type Assurance = {
+  status: "verified_within_scope" | "disproved" | "insufficient";
+  label: string;
+  summary: string;
+  checked: AssuranceItem[];
+  unverified: AssuranceItem[];
+  conflicts?: { rule?: string; path?: string; detail?: string; counterexample?: string }[];
+};
 type OutFile = {
   case_id: string;
   status?: string;
@@ -69,6 +78,7 @@ type OutFile = {
   violations?: { rule: string; path: string; detail: string }[];
   steps?: OutStep[];
   messages?: OutMsg[];
+  assurance?: Assurance;
 };
 
 type Stage = {
@@ -300,11 +310,41 @@ export function CaseView({ caseId, embedded = false }: { caseId: string; embedde
         text: `已拒收：校验发现 ${out?.violations?.length ?? 0} 条违规，未写入正式结果。`,
         tone: "bad" as const,
       };
-    if (verdict === "pass") return { text: "通过：结构合法且校验器未发现违规。", tone: "ok" as const };
+    if (verdict === "pass") return { text: "范围内已验证：声明的检查未发现冲突。", tone: "ok" as const };
     if (verdict === "unknown" && out)
       return { text: "未判定：该产物未记录校验器判定，请重跑该用例生成判定。", tone: "muted" as const };
     return { text: "该用例没有可用的运行产物。", tone: "muted" as const };
   }, [verdict, out]);
+
+  const assurance = useMemo<Assurance>(() => {
+    if (out?.assurance) return out.assurance;
+    if (verdict === "abstained")
+      return {
+        status: "insufficient", label: "证据不足", summary: "输入不足，未形成字段级产物",
+        checked: [],
+        unverified: [{ dimension: "消息、字段与行为", reason: "没有可校验的生成结果" }],
+      };
+    if (verdict === "reject")
+      return {
+        status: "disproved", label: "已证伪", summary: `发现 ${out?.violations?.length ?? 0} 条冲突`,
+        checked: [], unverified: [],
+        conflicts: (out?.violations || []).map((v) => ({ ...v })),
+      };
+    return {
+      status: "verified_within_scope", label: "范围内已验证",
+      summary: "通过消息、字段归属和 TP 引用检查；该历史产物未记录语义保证范围",
+      checked: [
+        { rule: "R1", dimension: "消息存在性" },
+        { rule: "R2", dimension: "字段归属" },
+        { rule: "R3", dimension: "测试目的引用" },
+      ],
+      unverified: [
+        { dimension: "字段取值与预期行为", reason: "请重新校验以生成 R4 证据" },
+        { dimension: "完整协议时序", reason: "尚未建立状态机约束" },
+        { dimension: "定时与超时", reason: "尚未建立时间约束" },
+      ],
+    };
+  }, [out, verdict]);
 
   const goldTables = ie?.message_tables || [];
   const goldCount = goldTables.reduce((s, t) => s + leafFields(t).length, 0);
@@ -430,7 +470,9 @@ export function CaseView({ caseId, embedded = false }: { caseId: string; embedde
                   {verdict === "unknown" ? (
                     <Chip tone="muted">未判定</Chip>
                   ) : (
-                    statusChip(report?.status, verdict)
+                    <Chip tone={assurance.status === "disproved" ? "bad" : assurance.status === "insufficient" ? "muted" : "ok"}>
+                      {assurance.label}
+                    </Chip>
                   )}
                 </div>
 
@@ -458,6 +500,46 @@ export function CaseView({ caseId, embedded = false }: { caseId: string; embedde
                     <dd className="num text-sm font-medium text-ink">{report?.calls ?? DASH}</dd>
                   </div>
                 </dl>
+
+                <div className="mt-4 grid gap-3 border-t border-line pt-4 md:grid-cols-2">
+                  <div>
+                    <div className="text-xs font-medium text-ink">已检查</div>
+                    <ul className="mt-2 space-y-1.5">
+                      {assurance.checked.length ? assurance.checked.map((item, i) => (
+                        <li key={`${item.rule || item.dimension}-${i}`} className="flex gap-2 text-xs leading-relaxed">
+                          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ok" aria-hidden />
+                          <span><b>{item.rule ? `${item.rule} · ` : ""}{item.dimension}</b>{item.claim ? `：${item.claim}` : ""}</span>
+                        </li>
+                      )) : <li className="text-xs text-muted">没有完成可声明的检查。</li>}
+                    </ul>
+                  </div>
+                  <div>
+                    <div className="text-xs font-medium text-ink">仍未验证</div>
+                    <ul className="mt-2 space-y-1.5">
+                      {assurance.unverified.length ? assurance.unverified.map((item, i) => (
+                        <li key={`${item.dimension}-${i}`} className="flex gap-2 text-xs leading-relaxed text-muted">
+                          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                          <span><b className="text-ink">{item.dimension}</b>{item.reason ? `：${item.reason}` : ""}</span>
+                        </li>
+                      )) : <li className="text-xs text-muted">当前声明范围内没有遗漏项。</li>}
+                    </ul>
+                  </div>
+                </div>
+
+                {(assurance.conflicts?.length ?? 0) > 0 && (
+                  <div className="mt-4 border-t border-bad/30 pt-3">
+                    <div className="text-xs font-medium text-bad">冲突与反例</div>
+                    <ul className="mt-2 space-y-2">
+                      {assurance.conflicts?.map((item, i) => (
+                        <li key={`${item.rule || "conflict"}-${i}`} className="rounded-md bg-bad/5 px-3 py-2 text-xs leading-relaxed">
+                          <div className="font-medium text-bad">{item.rule} · {item.path}</div>
+                          <div className="mt-0.5 text-ink">{item.detail}</div>
+                          {item.counterexample ? <div className="mt-1 text-muted">反例：{item.counterexample}</div> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 {keyIes.length > 0 && (
                   <div className="mt-3">

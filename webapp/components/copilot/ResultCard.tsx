@@ -29,7 +29,7 @@ export function ResultCard({
       <div className="flex items-center justify-between">
         <span className="font-medium">用例 {caseId}</span>
         <span className="text-xs text-muted">
-          {verdict === "pass" ? "通过" : verdict === "abstained" ? "弃权" : verdict === "reject" ? "已拒收" : "未判定"}
+          {verdict === "pass" ? "范围内已验证" : verdict === "abstained" ? "证据不足" : verdict === "reject" ? "已证伪" : "未判定"}
         </span>
       </div>
       <div className="mt-2 flex gap-4 text-xs text-muted">

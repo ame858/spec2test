@@ -46,7 +46,7 @@ export function RunCard({ caseId }: { caseId: string }) {
 
   const label =
     verdict === "pass"
-      ? "通过"
+      ? "范围内已验证"
       : verdict === "reject"
         ? "已拒收"
         : verdict === "abstained"

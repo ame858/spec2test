@@ -37,6 +37,30 @@ type Verdict = "pass" | "reject" | "abstained" | "unknown";
 const loadDefects = () =>
   fetchJson<ValidateRow[]>("/data/validate/defects_report.json", "/results/validate/defects_report.json");
 
+type FamilyRow = {
+  defects: number;
+  detected: number;
+  controls: number;
+  false_positives: number;
+  insufficient_samples: number;
+  insufficient_correct: number;
+};
+type SemanticSetReport = {
+  sets: Record<string, { summary: Record<string, FamilyRow>; all_correct: boolean }>;
+};
+
+const loadSemanticSet = () =>
+  fetchJson<SemanticSetReport>(
+    "/results/semantic/set_report.json",
+    "/results/semantic/set_report.json"
+  );
+
+const FAMILY_LABEL: Record<string, string> = {
+  value_behavior: "取值—行为",
+  field_hierarchy: "层级归属",
+  ordering_dependency: "顺序依赖",
+};
+
 /* ============================================================
    小组件
    ============================================================ */
@@ -151,6 +175,9 @@ function RuleBars({ byRule }: { byRule: Record<string, number> }) {
     ["R1", "消息存在性", byRule.R1 || 0],
     ["R2", "字段合法性", byRule.R2 || 0],
     ["R3", "测试目的覆盖", byRule.R3 || 0],
+    ["R4", "取值与行为语义", byRule.R4 || 0],
+    ["R5", "字段层级归属", byRule.R5 || 0],
+    ["R6", "顺序与依赖", byRule.R6 || 0],
   ];
   const max = Math.max(1, ...items.map((x) => x[2]));
   return (
@@ -193,6 +220,7 @@ export function EvalView() {
   const [abstainCount, setAbstainCount] = useState<number | null>(null);
   const [gold, setGold] = useState<ValidateRow[] | null>(null);
   const [defects, setDefects] = useState<ValidateRow[] | null>(null);
+  const [semanticSet, setSemanticSet] = useState<SemanticSetReport | null>(null);
   const [verdicts, setVerdicts] = useState<Record<string, Verdict>>({});
   const [explainCount, setExplainCount] = useState<number | null>(null);
   const [source, setSource] = useState<"live" | "snapshot" | "none">("none");
@@ -201,11 +229,12 @@ export function EvalView() {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [score, abs, gv, dv] = await Promise.all([
+      const [score, abs, gv, dv, ss] = await Promise.all([
         loadScore(),
         loadAbstain(),
         loadGoldValidate(),
         loadDefects(),
+        loadSemanticSet(),
       ]);
       if (!alive) return;
       // 判定口径与 DataView 一致
@@ -251,6 +280,7 @@ export function EvalView() {
       setAbstainCount(abs.data ? abs.data.length : null);
       setGold(gv.data);
       setDefects(dv.data);
+      setSemanticSet(ss.data);
       setSource(score.from === "none" ? abs.from : score.from);
       setLoading(false);
     })();
@@ -408,6 +438,59 @@ export function EvalView() {
             </CardBody>
           </Card>
         </div>
+
+        {/* 三类规则族：分表报告，不合并总分 */}
+        {semanticSet && (
+          <section aria-label="三类规则族评测" className="mt-6 grid gap-3 md:grid-cols-2">
+            {(["dev", "holdout"] as const).map((name) => {
+              const set = semanticSet.sets?.[name];
+              if (!set) return null;
+              const families = Object.entries(set.summary || {});
+              return (
+                <Card key={name}>
+                  <CardHead>
+                    <ShieldCheck className="h-4 w-4 text-muted" />
+                    <span className="text-sm font-medium">
+                      {name === "dev" ? "开发集" : "留出集"} · 三类规则
+                    </span>
+                    <span className={`ml-auto text-xs ${set.all_correct ? "text-muted" : "text-bad"}`}>
+                      {set.all_correct ? "全部符合预期" : "存在偏差"}
+                    </span>
+                  </CardHead>
+                  <CardBody className="p-0">
+                    <Table className="min-w-[420px]">
+                      <thead>
+                        <tr>
+                          <Th>规则族</Th>
+                          <Th className="text-right">缺陷检出</Th>
+                          <Th className="text-right">控制误报</Th>
+                          <Th className="text-right">证据不足</Th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {families.map(([family, data]) => (
+                          <tr key={family}>
+                            <Td>{FAMILY_LABEL[family] || family}</Td>
+                            <Td className="num text-right">{data.detected}/{data.defects}</Td>
+                            <Td className={`num text-right ${data.false_positives ? "text-bad" : "text-ok"}`}>
+                              {data.false_positives}/{data.controls}
+                            </Td>
+                            <Td className="num text-right">
+                              {data.insufficient_correct}/{data.insufficient_samples}
+                            </Td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  </CardBody>
+                </Card>
+              );
+            })}
+            <p className="text-xs leading-relaxed text-muted md:col-span-2">
+              按规则族分表，不合并成一个总分；证据不足不计入通过，也不计入误报。
+            </p>
+          </section>
+        )}
 
         {/* 逐例：配对条形图 + 逐例矩阵（同组，组内间距小于组间距） */}
         <section aria-label="逐例结果" className="mt-8 space-y-3 rounded-lg bg-surface p-3">

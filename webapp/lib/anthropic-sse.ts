@@ -9,6 +9,7 @@ export function createTextBlockMerger() {
   let openText = false;
   let textIndex = 0;
   let out = "";
+  const droppedThinking = new Set<number>();
 
   const emit = (type: string, data: Record<string, unknown>) => {
     out += `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -24,6 +25,10 @@ export function createTextBlockMerger() {
     const type = (data.type as string) || event;
     if (type === "content_block_start") {
       const kind = data.content_block?.type;
+      if (kind === "thinking") {
+        droppedThinking.add(data.index);
+        return;
+      }
       if (kind === "text") {
         if (!openText) {
           openText = true;
@@ -37,6 +42,7 @@ export function createTextBlockMerger() {
       return;
     }
     if (type === "content_block_delta") {
+      if (droppedThinking.has(data.index)) return;
       if (data.delta?.type === "text_delta" && openText) {
         data.index = textIndex;
       }
@@ -44,6 +50,7 @@ export function createTextBlockMerger() {
       return;
     }
     if (type === "content_block_stop") {
+      if (droppedThinking.delete(data.index)) return;
       if (openText) return; // 合并块的 stop 在结尾统一补
       emit("content_block_stop", data);
       return;

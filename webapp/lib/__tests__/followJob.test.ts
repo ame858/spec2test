@@ -1,17 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "../api";
 import { followJob } from "../followJob";
 import { resetJobs } from "../jobStore";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   resetJobs();
 });
 
 describe("followJob", () => {
-  it("无 EventSource 时回退 sseOk=false", async () => {
+  it("轮询到终态后返回实时快照", async () => {
+    vi.spyOn(api, "job").mockResolvedValue({ state: "done", log: [] });
     const r = await followJob("j1", "6.7.1.3", new AbortController().signal);
-    expect(r.sseOk).toBe(false);
+    expect(r.sseOk).toBe(true);
     expect(r.stoppedAtApproval).toBe(false);
+    expect(r.job.state).toBe("done");
   });
 
   it("已中止的信号不再建连接", async () => {
@@ -22,19 +26,11 @@ describe("followJob", () => {
   });
 
   it("stopAtApproval 在 awaiting_approval 处提前返回", async () => {
-    class FakeES {
-      onmessage: ((ev: { data: string }) => void) | null = null;
-      onerror: (() => void) | null = null;
-      close() {}
-      constructor(public url: string) {
-        queueMicrotask(() =>
-          this.onmessage?.({
-            data: JSON.stringify({ state: "awaiting_approval", log: [], approval: { status: "pending" } }),
-          })
-        );
-      }
-    }
-    vi.stubGlobal("EventSource", FakeES as unknown as typeof EventSource);
+    vi.spyOn(api, "job").mockResolvedValue({
+      state: "awaiting_approval",
+      log: [],
+      approval: { status: "pending" },
+    });
     const r = await followJob("j1", "6.7.1.3", new AbortController().signal, true);
     expect(r.sseOk).toBe(true);
     expect(r.stoppedAtApproval).toBe(true);
