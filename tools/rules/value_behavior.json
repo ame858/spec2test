@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "id": "NTN-CELL-BARRED-001",
+      "family": "value_behavior",
+      "engine": "semantic.cellBarredNTN",
+      "scope": {
+        "case": "*",
+        "field": "cellBarredNTN"
+      },
+      "source": {
+        "spec": "TS 38.523-1",
+        "clause": "6.7.1.3"
+      },
+      "unverified": [
+        "timer_behavior",
+        "complete_protocol_sequence"
+      ],
+      "note": "取值解析由 semantic.cellBarredNTN 执行；本文件只声明规则身份、范围与未验证边界。"
+    }
+  ]
+}

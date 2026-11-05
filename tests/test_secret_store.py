@@ -38,7 +38,11 @@ def test_load_key_env_fallback(tmp_path, monkeypatch):
     assert secret_store.load_key(str(tmp_path / "none.bin"), str(tmp_path / "none.json")) == "sk-env"
 
 
-def test_load_key_legacy_settings(tmp_path):
+def test_load_key_legacy_settings(tmp_path, monkeypatch):
+    # 隔离宿主环境的代理托管 key（keyring / ANTHROPIC_API_KEY），只测旧 settings 回退
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(secret_store, "_from_keyring", lambda: "")
     settings = tmp_path / "settings.json"
     settings.write_text(json.dumps({"api_key": "sk-legacy"}), encoding="utf-8")
     assert secret_store.load_key(str(tmp_path / "none.bin"), str(settings)) == "sk-legacy"

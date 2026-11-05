@@ -10,7 +10,7 @@
 
 | family | 规则 | 判据 | 状态 |
 |---|---|---|---|
-| `value_behavior` | R4 | 取值与预期 UE 行为一致 | 已实现（`tools/semantic.py`） |
+| `value_behavior` | R4 | 取值与预期 UE 行为一致 | 已实现（`tools/rules/value_behavior.json` 注册，`semantic.py` 解析） |
 | `field_hierarchy` | R5 | 字段位于规范允许的消息与嵌套路径 | 已实现（`tools/constraints.py`） |
 | `ordering_dependency` | R6 | 事件顺序与必要内容依赖 | 已实现（`tools/constraints.py`） |
 
@@ -161,10 +161,12 @@
 ## 7. 完成定义（DoD）
 
 - [x] 约束引擎与 R5/R6 规则文件。
+- [x] R4 规则文件化并纳入统一三态（解析仍复用 `semantic.py`）。
 - [x] 校验器、严格度、assurance 接线。
 - [x] dev/holdout 样本与分族评测。
+- [x] 真实错误集 R5/R6 事后诊断（原 16/19 口径不变）。
 - [x] Case/Eval 页面。
-- [x] 单元测试与两域回归。
+- [x] 单元测试与两域回归（含 secret_store 环境隔离修复）。
 - [x] 技术方案 markdown / DOCX / PDF 同步更新。
 - [x] 90 秒演示脚本落盘（`docs/DEMO-90S.md`）。
 - [ ] 至少一次外部盲审记录。

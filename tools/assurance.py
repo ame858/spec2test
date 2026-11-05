@@ -29,7 +29,9 @@ DIMENSIONS = {
 
 def _constraint_checks(ir, strictness, enabled_rules=None):
     keep = enabled_rules if enabled_rules is not None else _ENABLED.get(strictness, _ENABLED["strict"])
-    return [c for c in constraints.evaluate(ir) if c.get("rule") in keep]
+    # R4 由本模块的 semantic 段单独汇总，这里跳过避免重复计数。
+    return [c for c in constraints.evaluate(ir)
+            if c.get("rule") in keep and c.get("family") != "value_behavior"]
 
 
 def build(ir, violations, strictness="strict", abstained=False, enabled_rules=None):

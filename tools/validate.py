@@ -12,7 +12,6 @@ import os
 import re
 import sys
 
-import semantic
 import constraints
 
 STOP = {"the", "that", "with", "shall", "should", "from", "into", "this", "ue", "ss",
@@ -162,8 +161,6 @@ def validate(ir, symbols):
             if idx not in refs:
                 out.append({"rule": "R3", "path": f"tp[{idx}]",
                             "detail": "该 TP 无任何步骤引用（tp 列未出现）"})
-    semantic_violations, _ = semantic.evaluate(ir)
-    out.extend(semantic_violations)
     out.extend(constraints.violations(constraints.evaluate(ir)))
     return out
 

@@ -375,8 +375,9 @@ def main():
            ["当前校验器", "16", "3", "84%", "**16/16**", "0/3"]],
           widths=[2.8, 2.0, 2.0, 2.0, 4.2, 2.0], font=Pt(8))
     body_par(doc, "原 3 条漏检都属于校验器当时未声明的范围：方向取值（N/A）、步骤顺序（Paging 晚于 SIB25）、"
-                  "消息完整性（缺 SIB4）。新增 R6 已把后两类纳入配置切片，但 19 条真实错误集尚未按新规则重跑，"
-                  "总检出率仍按 16/19 报，不追认未重跑的提升。不把范围外漏检混进检出率。改动前 R1 只检查 RRC/SIB/MIB/Paging 前缀，"
+                  "消息完整性（缺 SIB4）。新增 R6 在事后诊断中额外覆盖后两类（B18/B19），但原标注在 R6 之前固定，"
+                  "总检出率仍按 16/19 报，不追认进原口径；B17 的 direction 错误仍未被 R1–R6 覆盖。"
+                  "不把范围外漏检混进检出率。改动前 R1 只检查 RRC/SIB/MIB/Paging 前缀，"
                   "漏掉“System Information (...)”“TN NR Cell 10 configured...”“E-UTRA SIB1”“NR SIB1”"
                   "等把说明文字/字段名当消息名的真实错误；改动前 R2 只要字段名在全局 ASN.1 集合里就放过，"
                   "无法发现“字段放错消息”。这两处已在当前版本修正。")
@@ -516,7 +517,7 @@ def main():
            ["L2 不可用", "全库仅 16 个消息交换", "序列一致性只作定性展示"],
            ["符号表覆盖有限", "15 个消息；LTE 只做 R1", "未覆盖消息的 R2 跳过，可能漏检"],
            ["语义切片窄", "R5 只判声明路径；R6 只覆盖 Paging/SIB25/SIB4 与 6.7.1.5/6 依赖", "不代表完整协议时序与定时器语义"],
-           ["真实错误集仍非第三方", "19 条由作者标注，范围内 16/16；R5/R6 新增切片未重跑该集合", "不是独立盲测；范围外 3 条漏检已公示"],
+           ["真实错误集仍非第三方", "19 条由作者标注，范围内 16/16；R5/R6 事后诊断另列", "不是独立盲测；范围外 3 条漏检已公示"],
            ["留出集非预注册", "独立样本集与开发集同日编写", "只能称“独立样本”，不能称“预注册留出集”"],
            ["无知识产权", "无专利/软著", "靠可复现性担保"],
            ["未覆盖全链路", "未对接真实 TTCN-3 工具链、未输出 TTCN-3 代码", "距商用产品有明确差距"],
@@ -535,6 +536,7 @@ def main():
           [["py -3 tools/validate.py data/gold_ir data/symbols/rrc_symbols.json data/validate/gold.json", "官方答案误报检查（应为 0）"],
            ["py -3 tools/inject.py data/gold_ir data/defects && py -3 tools/validate.py data/defects ...", "缺陷注入与检出（31/31）"],
            ["py -3 tools/blindset.py", "真实错误集盲测（写 results/blindset/）"],
+           ["py -3 tools/blindset_new_rules.py", "R5/R6 事后诊断（原 16/19 口径不变，另列额外覆盖）"],
            ["py -3 tools/build_semantic_set.py && py -3 tools/semantic_set_eval.py", "三类语义分族评测（写 results/semantic/set_report.json）"],
            ["bash scripts/verify_clean.sh", "干净克隆自检（页面 + gold + 缺陷 + 盲测快照）"]],
           widths=[10.5, 4.5], font=Pt(8.5))

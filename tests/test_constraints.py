@@ -140,6 +140,34 @@ def test_assurance_reports_constraint_states():
     assert any(u.get("rule") == "R5" for u in scope["unverified"])
 
 
+def test_value_behavior_rule_is_registered():
+    rules = constraints.load_rules()
+    assert any(r.get("id") == "NTN-CELL-BARRED-001" and r.get("family") == "value_behavior"
+               for r in rules)
+
+
+def _cell_barred_ir(value="notBarred",
+                    then="the UE considers the cell suitable and camps on it"):
+    return {
+        "case_id": "x",
+        "tp": [{"index": 1, "when": "cellBarredNTN is not barred", "then": then}],
+        "steps": [],
+        "messages": [{"message": "SIB1", "ies": [
+            {"name": "cellBarredNTN-r17", "value": value}]}],
+    }
+
+
+def test_value_behavior_runs_through_constraints():
+    verified = [c for c in constraints.evaluate(_cell_barred_ir())
+                if c["rule"] == "R4"]
+    assert verified and verified[0]["status"] == "verified"
+
+    conflict = [c for c in constraints.evaluate(_cell_barred_ir("barred"))
+                if c["rule"] == "R4"]
+    assert conflict and conflict[0]["status"] == "conflict"
+    assert "TP 1" in conflict[0]["detail"]
+
+
 @pytest.mark.skipif(not GOLD.is_dir() or not SYMS.is_file(),
                     reason="需要本地 gold_ir 与符号表")
 def test_gold_has_no_new_rule_violations():

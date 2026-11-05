@@ -414,9 +414,51 @@ def _eval_require(rule, ir):
                   % (" / ".join(all_msgs + any_msgs + any_fields)), path="messages")
 
 
+# ------------------------------------------------------------------ R4 取值
+
+def _eval_value_behavior(rule, ir):
+    """R4：取值与预期行为。
+
+    字段专用解析仍在 semantic.py；本函数只负责把它的结论纳入统一三态。
+    一条规则可能产出多个冲突（每个 TP 一条），因此返回列表。
+    """
+    scope = rule.get("scope") or {}
+    if not _case_matches(scope, ir):
+        return _check(rule, "not_applicable")
+    field = scope.get("field") or "cellBarredNTN"
+    import semantic
+
+    violations, evidence = semantic.evaluate(ir)
+    if not evidence.get("contracts"):
+        return _check(rule, "not_applicable")
+    if violations:
+        return [
+            _check(rule, "conflict",
+                   detail=v.get("detail") or "",
+                   path=v.get("path") or "",
+                   counterexample=v.get("counterexample") or "",
+                   extra={"checked": evidence.get("matched_values", 0),
+                          "tp": v.get("path")})
+            for v in violations
+        ]
+    complete_values = evidence.get("matched_values") == evidence.get("contracts")
+    complete_behaviors = evidence.get("matched_behaviors", 0) >= evidence.get("contracts")
+    if complete_values and complete_behaviors:
+        return _check(rule, "verified",
+                      "%s 的取值与对应 TP 行为一致" % field,
+                      extra={"checked": evidence.get("matched_values", 0)})
+    if complete_values:
+        return _check(rule, "insufficient",
+                      "取值一致，但部分 TP 没有可解析的行为断言，无法判断全部行为")
+    return _check(rule, "insufficient",
+                  "只有 %d/%d 个 TP 能映射到字段取值，无法判断完整性"
+                  % (evidence.get("matched_values", 0), evidence.get("contracts", 0)))
+
+
 # ------------------------------------------------------------------ 入口
 
 _EVALUATORS = {
+    "value_behavior": _eval_value_behavior,
     "field_hierarchy": _eval_hierarchy,
     "ordering_dependency": lambda rule, ir: (
         _eval_require(rule, ir) if rule.get("kind") == "require" else _eval_order(rule, ir)),
@@ -430,14 +472,15 @@ def evaluate(ir, rules=None):
     rules = load_rules() if rules is None else rules
     out = []
     for rule in rules:
-        family = rule.get("family")
-        if family == "value_behavior":
-            continue  # R4 暂由 semantic.py 执行，避免重复计数
-        evaluator = _EVALUATORS.get(family)
+        evaluator = _EVALUATORS.get(rule.get("family"))
         if not evaluator:
             continue
         try:
-            out.append(evaluator(rule, ir))
+            result = evaluator(rule, ir)
+            if isinstance(result, list):
+                out.extend(result)
+            else:
+                out.append(result)
         except Exception as exc:  # 单条规则出错不能拖垮整次校验
             out.append(_check(rule, "insufficient", "规则执行异常：%s" % exc))
     return out

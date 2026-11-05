@@ -268,7 +268,7 @@ R5/R6 用路径或时间线表达：
 | R1 消息存在性 | `tools/validate.py` | 保留 |
 | R2 字段归属 | `tools/validate.py` | 保留 |
 | R3 TP 引用 | `tools/validate.py` | 保留 |
-| R4 取值—行为 | `tools/semantic.py` | 保留，后续迁移到约束文件 |
+| R4 取值—行为 | `tools/semantic.py` + `tools/rules/value_behavior.json` | 已规则文件化 |
 | R5 层级归属 | `tools/constraints.py` + `tools/rules/hierarchy.json` | 已完成 |
 | R6 顺序/依赖 | `tools/constraints.py` + `tools/rules/ordering.json` | 已完成 |
 | 保证边界 | `tools/assurance.py`（R1–R6，三态） | 已完成 |
@@ -301,6 +301,9 @@ R5/R6 用路径或时间线表达：
 - `docs/superpowers/specs/2026-11-05-verispec-closeout-spec.md`：收尾实现规格（规则格式、三态、样本、UI、DoD）。
 - `docs/DEMO-90S.md`：90 秒演示脚本。
 - `docs/proposal/VeriSpec-技术方案.md` 与 `tools/build_proposal.py`：R1–R6、三类分层指标、边界同步；DOCX/PDF 已重建（14 页）。
+- `tools/rules/value_behavior.json`：R4 规则文件化，统一走 `constraints.evaluate`；解析仍复用 `semantic.py`。
+- `tools/blindset_new_rules.py`：R5/R6 对原真实错误集的事后诊断；原 16/19 口径不变，R6 额外覆盖 B18/B19，B17 仍未覆盖。
+- `tests/test_secret_store.py`：隔离宿主 `PROXY_MANAGED` keyring 环境，全量测试可全绿。
 
 实测：
 
@@ -322,4 +325,5 @@ R5/R6 用路径或时间线表达：
 - 留出集与开发集在同一天、同一规则实现过程中编写，**不是实现前预注册**；本轮未据此调参，但证据强度弱于真正的盲留出。对外只能表述为“独立样本”，不能称“预注册留出集”。
 - R5 只判定声明了路径的 IR；只给叶子名的输入返回“证据不足”，不猜层级。
 - R6 只覆盖 `Paging` 与 `SIB25`/`SIB4` 的配置切片及 `6.7.1.5/6.7.1.6` 的异频重选依赖，不代表完整协议时序。
+- 真实错误集原口径仍为 16/19；R6 事后诊断额外覆盖 B18/B19，但标注在 R6 之前固定，不追认进原口径；B17 的 direction 错误仍未覆盖。
 - Eval 页面分族展示已完成；竞赛材料已同步并重建；90 秒脚本已落盘。外部盲审与实拍仍未完成。
