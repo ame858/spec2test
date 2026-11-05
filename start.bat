@@ -8,6 +8,8 @@ echo   VeriSpec · 一键启动
 echo ============================================
 echo.
 
+if not exist "data\logs" mkdir "data\logs" >nul 2>&1
+
 rem ---- 1) 检查端口 ----
 set "API_UP="
 set "UI_UP="
@@ -47,7 +49,7 @@ if defined API_UP (
   echo [i] API 已在 :8000 运行
 ) else (
   echo [i] 启动 API...
-  start "VeriSpec API" cmd /c "%PYCMD% -u scripts\serve.py --no-browser"
+  start "VeriSpec API" /D "%~dp0" cmd /c "%PYCMD% -u scripts\serve.py --no-browser >> data\logs\api-start.log 2>&1"
   call :wait_health
 )
 
@@ -56,15 +58,14 @@ if defined UI_UP (
   echo [i] 界面已在 :3000 运行
 ) else (
   echo [i] 启动界面...
-  start "VeriSpec UI" cmd /c "cd /d %~dp0webapp && npm run start"
-  timeout /t 3 >nul
+  start "VeriSpec UI" /D "%~dp0webapp" cmd /c "npm run start >> ..\data\logs\ui-start.log 2>&1"
 )
 
 start "" http://127.0.0.1:3000/
 echo.
 echo [ok] 界面：http://127.0.0.1:3000/
 echo      API ：http://127.0.0.1:8000/api/health
-echo      日志：data\logs\serve.log
+echo      日志：data\logs\serve.log / api-start.log / ui-start.log
 echo      关闭 “VeriSpec API” 与 “VeriSpec UI” 窗口即停止服务
 echo.
 pause
@@ -76,20 +77,20 @@ if not exist "webapp\.next\BUILD_ID" (
   set "NEED_BUILD=1"
   goto :eof
 )
-powershell -NoProfile -Command "$b=(Get-Item 'webapp\.next\BUILD_ID').LastWriteTime; $n=(Get-ChildItem 'webapp\app','webapp\components','webapp\lib','webapp\views' -Recurse -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime; if($n -gt $b){exit 1}else{exit 0}"
+%PYCMD% -c "import os,sys; b=os.path.getmtime('webapp/.next/BUILD_ID'); ds=('app','components','lib','views'); fs=[os.path.join(r,f) for d in ds for r,_,names in os.walk(os.path.join('webapp',d)) for f in names]; sys.exit(1 if fs and max(os.path.getmtime(p) for p in fs)>b else 0)"
 if errorlevel 1 set "NEED_BUILD=1"
 goto :eof
 
 :wait_health
 for /l %%i in (1,1,30) do (
-  powershell -NoProfile -Command "try{ $r=Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8000/api/health' -TimeoutSec 1; if($r.StatusCode -eq 200){exit 0}else{exit 1} }catch{ exit 1 }" >nul 2>&1
+  %PYCMD% -c "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2).status==200 else 1)" >nul 2>&1
   if not errorlevel 1 (
     echo [ok] API 已就绪
     goto :eof
   )
   timeout /t 1 >nul
 )
-echo [warn] API 未在 30 秒内就绪，请查看 data\logs\serve.log
+echo [warn] API 未在 30 秒内就绪，请查看 data\logs\api-start.log
 goto :eof
 
 :nopython
