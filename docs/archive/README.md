@@ -1,0 +1,13 @@
+# 归档材料
+
+本目录保存已退出当前提交链的旧命名方案、旧图与历史快照。**只用于追溯，不作为当前提交依据。**
+
+- `proposal/Spec2Test-方案.docx/.pdf`：更名前的方案（2026-10-31）。
+- `proposal/VeriSpec-技术方案-旧版4页.pdf`：markdown 的 4 页旧导出。
+- `proposal/figs/fig2-l3.png`、`fig3-blindset.png`：旧版证据图。
+
+当前提交使用：
+
+- `docs/proposal/VeriSpec-竞赛方案.pdf`（14 页）
+- `docs/proposal/VeriSpec-技术方案.md`（源）
+- `docs/proposal/figs/fig1-pipeline.png`、`fig2-blindset-clean.png`、`fig3-l3-clean.png`

@@ -61,3 +61,8 @@
 - [superpowers/specs/](superpowers/specs/)：实现规格
 - [superpowers/specs/2026-11-05-verispec-closeout-spec.md](superpowers/specs/2026-11-05-verispec-closeout-spec.md)：收尾实现规格（三类规则/三态/样本/UI/DoD）
 - [superpowers/plans/2026-11-05-verispec-competition-closeout.md](superpowers/plans/2026-11-05-verispec-competition-closeout.md)：竞赛收尾方案（R5/R6/数据驱动约束/评测/演示）
+
+## 归档与工具
+
+- [archive/](archive/)：旧命名方案、旧图与历史快照（不作为当前提交依据）
+- [../tools/README.md](../tools/README.md)：tools 主链 / 评测 / 一次性脚本分组

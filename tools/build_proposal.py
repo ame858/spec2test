@@ -16,7 +16,9 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TPL = os.path.join(ROOT, "_scratch", "notice", "tpl.docx")
+TPL = os.path.join(ROOT, "templates", "proposal-template.docx")
+if not os.path.exists(TPL):
+    TPL = os.path.join(ROOT, "_scratch", "notice", "tpl.docx")
 OUTDIR = os.path.join(ROOT, "docs", "proposal")
 FIGDIR = os.path.join(OUTDIR, "figs")
 DOCX = os.path.join(OUTDIR, "VeriSpec-竞赛方案.docx")
