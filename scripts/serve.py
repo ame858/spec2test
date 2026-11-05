@@ -519,10 +519,18 @@ def _explain_of(cid):
     return read_json("data/explain/%s.json" % cid, "results/explain/%s.json" % cid)
 
 
+def _job_case_title(job):
+    """默认 RRC 沿用旧的一参数调用，兼容既有插件与测试桩。"""
+    domain = job.get("domain", "rrc")
+    if domain == "rrc":
+        return _case_title(job.get("case"))
+    return _case_title(job.get("case"), domain)
+
+
 def _plain_summary(job, verdict):
     """一句白话摘要：智能解读的 headline 只在判定一致时复用，失败任务单独说明。"""
     if job.get("state") == "failed" or verdict == "failed":
-        title = _case_title(job.get("case"), job.get("domain", "rrc"))
+        title = _job_case_title(job)
         return "运行失败：%s" % (title or job.get("case") or "未知用例")
     explain = _explain_of(job.get("case"))
     headline = ((explain or {}).get("headline") or "").strip()
@@ -530,7 +538,7 @@ def _plain_summary(job, verdict):
         return headline
     label = {"pass": "通过", "reject": "已拒收", "abstained": "已弃权",
              "canceled": "已取消", "failed": "运行失败"}.get(verdict, "运行完成")
-    title = _case_title(job.get("case"), job.get("domain", "rrc"))
+    title = _job_case_title(job)
     return "%s：%s" % (label, title or job.get("case"))
 
 

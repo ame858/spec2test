@@ -1,0 +1,358 @@
+{
+  "name": "VeriSpec 三类规则分层样本评测",
+  "sets": {
+    "dev": {
+      "summary": {
+        "value_behavior": {
+          "defects": 4,
+          "detected": 4,
+          "controls": 2,
+          "false_positives": 0,
+          "insufficient_samples": 0,
+          "insufficient_correct": 0,
+          "detection_rate": 1.0,
+          "false_positive_rate": 0.0
+        },
+        "field_hierarchy": {
+          "defects": 4,
+          "detected": 4,
+          "controls": 2,
+          "false_positives": 0,
+          "insufficient_samples": 0,
+          "insufficient_correct": 0,
+          "detection_rate": 1.0,
+          "false_positive_rate": 0.0
+        },
+        "ordering_dependency": {
+          "defects": 4,
+          "detected": 4,
+          "controls": 2,
+          "false_positives": 0,
+          "insufficient_samples": 1,
+          "insufficient_correct": 1,
+          "detection_rate": 1.0,
+          "false_positive_rate": 0.0
+        }
+      },
+      "all_correct": true,
+      "rows": [
+        {
+          "id": "R4-behavior_reversed",
+          "family": "value_behavior",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "枚举值正确，但 TP2 预期行为写反"
+        },
+        {
+          "id": "R4-gold_control",
+          "family": "value_behavior",
+          "kind": "control",
+          "expected": "control",
+          "status": "verified",
+          "correct": true,
+          "note": "官方答案，三态均正确"
+        },
+        {
+          "id": "R4-partial_control",
+          "family": "value_behavior",
+          "kind": "control",
+          "expected": "control",
+          "status": "verified",
+          "correct": true,
+          "note": "缺少第三个取值时只暴露为未验证，不伪造冲突"
+        },
+        {
+          "id": "R4-value_absent_to_notbarred",
+          "family": "value_behavior",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "缺失场景被改成 notBarred"
+        },
+        {
+          "id": "R4-value_barred_to_notbarred",
+          "family": "value_behavior",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "禁止驻留场景被改成 notBarred"
+        },
+        {
+          "id": "R4-value_notbarred_to_barred",
+          "family": "value_behavior",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "可驻留场景被改成 barred"
+        },
+        {
+          "id": "R5-nested_control",
+          "family": "field_hierarchy",
+          "kind": "control",
+          "expected": "control",
+          "status": "verified",
+          "correct": true,
+          "note": "ntn-Config 在 SIB19，freqBandIndicatorNR 在 frequencyBandList 内"
+        },
+        {
+          "id": "R5-paging_ue_identity_nested_control",
+          "family": "field_hierarchy",
+          "kind": "control",
+          "expected": "control",
+          "status": "verified",
+          "correct": true,
+          "note": "ue-Identity 位于 PagingRecord"
+        },
+        {
+          "id": "R5-paging_ue_identity_toplevel",
+          "family": "field_hierarchy",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "ue-Identity 放在 Paging 顶层"
+        },
+        {
+          "id": "R5-paging_ue_identity_wrong_parent",
+          "family": "field_hierarchy",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "ue-Identity 放在错误的嵌套父节点"
+        },
+        {
+          "id": "R5-sib1_ntn_config",
+          "family": "field_hierarchy",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "ntn-Config 放进 SIB1"
+        },
+        {
+          "id": "R5-sib4_freqband_toplevel",
+          "family": "field_hierarchy",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "freqBandIndicatorNR 直接放在 SIB4 顶层"
+        },
+        {
+          "id": "R6-dependency_control",
+          "family": "ordering_dependency",
+          "kind": "control",
+          "expected": "control",
+          "status": "verified",
+          "correct": true,
+          "note": "异频重选依赖齐全"
+        },
+        {
+          "id": "R6-insufficient_evidence",
+          "family": "ordering_dependency",
+          "kind": "insufficient",
+          "expected": "insufficient",
+          "status": "insufficient",
+          "correct": true,
+          "note": "TP 只提到重选，缺少 SIB4/异频证据，应返回证据不足"
+        },
+        {
+          "id": "R6-missing_required_field",
+          "family": "ordering_dependency",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "SIB4 存在但缺少载频字段"
+        },
+        {
+          "id": "R6-missing_sib4",
+          "family": "ordering_dependency",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "TP 涉及异频重选，但结果缺少 SIB4"
+        },
+        {
+          "id": "R6-order_control",
+          "family": "ordering_dependency",
+          "kind": "control",
+          "expected": "control",
+          "status": "verified",
+          "correct": true,
+          "note": "Paging 在 SIB25/SIB4 之前或同一步"
+        },
+        {
+          "id": "R6-sib25_before_paging",
+          "family": "ordering_dependency",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "SIB25 先于 Paging"
+        },
+        {
+          "id": "R6-sib4_before_paging",
+          "family": "ordering_dependency",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "SIB4 先于 Paging"
+        }
+      ]
+    },
+    "holdout": {
+      "summary": {
+        "value_behavior": {
+          "defects": 3,
+          "detected": 3,
+          "controls": 1,
+          "false_positives": 0,
+          "insufficient_samples": 0,
+          "insufficient_correct": 0,
+          "detection_rate": 1.0,
+          "false_positive_rate": 0.0
+        },
+        "field_hierarchy": {
+          "defects": 2,
+          "detected": 2,
+          "controls": 1,
+          "false_positives": 0,
+          "insufficient_samples": 1,
+          "insufficient_correct": 1,
+          "detection_rate": 1.0,
+          "false_positive_rate": 0.0
+        },
+        "ordering_dependency": {
+          "defects": 3,
+          "detected": 3,
+          "controls": 1,
+          "false_positives": 0,
+          "insufficient_samples": 0,
+          "insufficient_correct": 0,
+          "detection_rate": 1.0,
+          "false_positive_rate": 0.0
+        }
+      },
+      "all_correct": true,
+      "rows": [
+        {
+          "id": "R4H-absent_to_barred",
+          "family": "value_behavior",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "缺失场景被改成 barred"
+        },
+        {
+          "id": "R4H-barred_to_notbarred",
+          "family": "value_behavior",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "禁止驻留场景被改成 notBarred"
+        },
+        {
+          "id": "R4H-behavior_reversed_tp3",
+          "family": "value_behavior",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "TP3 预期行为写反"
+        },
+        {
+          "id": "R4H-gold_control",
+          "family": "value_behavior",
+          "kind": "control",
+          "expected": "control",
+          "status": "verified",
+          "correct": true,
+          "note": "官方答案"
+        },
+        {
+          "id": "R5H-paging_ue_identity_allowed_alt",
+          "family": "field_hierarchy",
+          "kind": "control",
+          "expected": "control",
+          "status": "verified",
+          "correct": true,
+          "note": "PagingRecordList 元素直挂 ue-Identity，属于允许路径"
+        },
+        {
+          "id": "R5H-paging_ue_identity_leaf_only",
+          "family": "field_hierarchy",
+          "kind": "insufficient",
+          "expected": "insufficient",
+          "status": "insufficient",
+          "correct": true,
+          "note": "只有叶子名，无法判断层级，应返回证据不足"
+        },
+        {
+          "id": "R5H-sib1_ntn_config_nested",
+          "family": "field_hierarchy",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "ntn-Config 即使嵌在 SIB1 扩展里仍属错误消息"
+        },
+        {
+          "id": "R5H-sib4_freqband_missing_frequencybandlist",
+          "family": "field_hierarchy",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "freqBandIndicatorNR 缺少 frequencyBandList 父节点"
+        },
+        {
+          "id": "R6H-dependency_control",
+          "family": "ordering_dependency",
+          "kind": "control",
+          "expected": "control",
+          "status": "verified",
+          "correct": true,
+          "note": "6.7.1.6 依赖齐全"
+        },
+        {
+          "id": "R6H-missing_carrier_field",
+          "family": "ordering_dependency",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "SIB4 缺少载频字段"
+        },
+        {
+          "id": "R6H-missing_sib4_case6",
+          "family": "ordering_dependency",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "6.7.1.6 异频重选缺少 SIB4"
+        },
+        {
+          "id": "R6H-paging_after_sib25",
+          "family": "ordering_dependency",
+          "kind": "defect",
+          "expected": "conflict",
+          "status": "conflict",
+          "correct": true,
+          "note": "Paging 晚于 SIB25"
+        }
+      ]
+    }
+  }
+}

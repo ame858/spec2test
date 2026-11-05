@@ -1,4 +1,6 @@
-"""确定性校验器：R1 消息存在 / R2 字段合法 / R3 TP 覆盖。无模型。
+"""确定性校验器：R1 消息 / R2 字段 / R3 TP 覆盖 / R4 语义切片 / R5 层级 / R6 顺序依赖。
+
+无模型。R5/R6 规则来自 tools/rules/*.json，主流程不新增分支。
 
 用法：
   python validate.py data/gold_ir data/symbols/rrc_symbols.json            # 误报检查
@@ -9,6 +11,9 @@ import json
 import os
 import re
 import sys
+
+import semantic
+import constraints
 
 STOP = {"the", "that", "with", "shall", "should", "from", "into", "this", "ue", "ss",
         "and", "not", "for", "does", "when", "then", "after", "before", "case", "cell"}
@@ -157,6 +162,9 @@ def validate(ir, symbols):
             if idx not in refs:
                 out.append({"rule": "R3", "path": f"tp[{idx}]",
                             "detail": "该 TP 无任何步骤引用（tp 列未出现）"})
+    semantic_violations, _ = semantic.evaluate(ir)
+    out.extend(semantic_violations)
+    out.extend(constraints.violations(constraints.evaluate(ir)))
     return out
 
 

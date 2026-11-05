@@ -30,7 +30,7 @@ SYSTEM = (
     "- list_candidates(case)：抽取候选消息\n"
     "- generate_steps(case)：生成步骤序列\n"
     "- generate_ies(case, messages?)：为候选消息生成 IE 字段\n"
-    "- validate_intent(strictness?)：校验当前产物（R1/R2/R3）；strictness 取 strict|r1_only|skip_lte_r2\n"
+    "- validate_intent(strictness?)：校验当前产物（R1/R2/R3/R4）并返回保证范围；strictness 取 strict|r1_only|skip_lte_r2\n"
     "- repair_intent(rounds?)：按违规清单定向修复当前产物\n"
     "- export_intent()：导出当前产物\n"
     "只输出 JSON：{\"tool\":\"工具名\",\"args\":{...}}；任务完成时输出 {\"final\":true}。\n"

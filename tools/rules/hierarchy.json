@@ -1,0 +1,58 @@
+{
+  "rules": [
+    {
+      "id": "HIER-PAGING-UE-IDENTITY-001",
+      "family": "field_hierarchy",
+      "scope": { "case": "*", "message": "Paging" },
+      "field": "ue-Identity",
+      "allowed_paths": [
+        "Paging.pagingRecordList[].PagingRecord.ue-Identity",
+        "Paging.pagingRecordList[].ue-Identity",
+        "Paging.pagingRecordList-v1700[].PagingRecord.ue-Identity",
+        "Paging.pagingRecordList-v1800[].PagingRecord.ue-Identity"
+      ],
+      "forbidden_paths": [
+        "Paging.ue-Identity"
+      ],
+      "counterexample": "若 ue-Identity 位于 Paging 顶层，生成的结构无法映射到 TS 38.331 ASN.1：它必须是 PagingRecordList 中每个 PagingRecord 的字段。",
+      "source": { "spec": "TS 38.331", "clause": "6.2.2 Paging" },
+      "unverified": [
+        "PagingRecord 之外的嵌套扩展",
+        "完整 ASN.1 编解码"
+      ]
+    },
+    {
+      "id": "HIER-SIB19-NTN-CONFIG-001",
+      "family": "field_hierarchy",
+      "scope": { "case": "*", "not_in_messages": ["SIB1"] },
+      "field": "ntn-Config",
+      "allowed_messages": ["SIB19"],
+      "counterexample": "ntn-Config 是 SIB19 的字段；放进 SIB1 会使 NTN 配置无法被 UE 按 SIB19 解析。",
+      "source": { "spec": "TS 38.331", "clause": "6.3.2 SIB19" },
+      "unverified": [
+        "SIB19 之外的 NTN 配置扩展",
+        "条件性字段的适用条件"
+      ]
+    },
+    {
+      "id": "HIER-SIB4-FREQBAND-001",
+      "family": "field_hierarchy",
+      "scope": { "case": "*", "message": "SIB4" },
+      "field": "freqBandIndicatorNR",
+      "allowed_paths": [
+        "SIB4.frequencyBandList[].freqBandIndicatorNR",
+        "SIB4.interFreqCarrierFreqList[].frequencyBandList[].freqBandIndicatorNR",
+        "SIB4.interFreqCarrierFreqList[].frequencyBandListAerial-r18[].freqBandIndicatorNR"
+      ],
+      "forbidden_paths": [
+        "SIB4.freqBandIndicatorNR"
+      ],
+      "counterexample": "freqBandIndicatorNR 是 FrequencyBandList 的元素；直接放在 SIB4 顶层不会生成合法的 FrequencyBandList。",
+      "source": { "spec": "TS 38.331", "clause": "6.3.2 SIB4" },
+      "unverified": [
+        "SUL / 多频段列表的完整组合",
+        "与 SIB1 frequencyBandList 的交叉一致性"
+      ]
+    }
+  ]
+}

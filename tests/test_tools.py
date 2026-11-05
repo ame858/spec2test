@@ -134,6 +134,7 @@ def test_filter_keeps_r0_under_any_strictness():
 
 def test_norm_strictness_aliases_fail_closed():
     assert stage_tools.norm_strictness("R1/R2/R3") == "strict"
+    assert stage_tools.norm_strictness("R1/R2/R3/R4") == "strict"
     assert stage_tools.norm_strictness("R2") == "strict"
     assert stage_tools.norm_strictness("R1") == "r1_only"
     assert stage_tools.norm_strictness("R1+R3") == "skip_lte_r2"

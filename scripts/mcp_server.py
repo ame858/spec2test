@@ -37,7 +37,7 @@ SCHEMAS = {
                         "required": ["case"]},
     },
     "validate_intent": {
-        "description": "用确定性规则校验测试意图：R1 消息存在 / R2 字段作用域 / R3 TP 覆盖",
+        "description": "用确定性规则校验测试意图并返回保证范围：R1 消息 / R2 字段 / R3 TP 覆盖 / R4 语义",
         "inputSchema": {"type": "object",
                         "properties": {"ir": {"type": "object", "description": "测试意图 IR"},
                                        "strictness": {"type": "string",

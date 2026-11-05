@@ -163,7 +163,8 @@ def generate_all(ctx, steps, symbols_path, repairs=1, messages=None, profile=Non
     messages 为用户勾选的候选子集（None/空 = 全部），用于把生成范围交给人选。
     profile 为域配置；None 时沿用 RRC 默认行为。
     """
-    cand = candidate_messages(ctx, symbols_path, profile)
+    cand = (candidate_messages(ctx, symbols_path, profile)
+            if profile is not None else candidate_messages(ctx, symbols_path))
     if messages:
         cand = [m for m in cand if m in set(messages)]
     if not cand:
@@ -172,7 +173,9 @@ def generate_all(ctx, steps, symbols_path, repairs=1, messages=None, profile=Non
                 "candidates": [], "messages": [], "calls": 0}
     system = (profile or {}).get("ie_system")
     table = json.load(open(symbols_path, encoding="utf-8"))
-    msgs = [generate_ie(ctx, steps, m, symbols_path, system=system) for m in cand]
+    msgs = [(generate_ie(ctx, steps, m, symbols_path, system=system)
+             if system is not None else generate_ie(ctx, steps, m, symbols_path))
+            for m in cand]
     calls, used = len(cand), 0
     for _ in range(max(0, repairs)):
         violations = validate.validate(
@@ -185,7 +188,10 @@ def generate_all(ctx, steps, symbols_path, repairs=1, messages=None, profile=Non
                         if (m.get("message") or "") == msg), None)
             if idx is None:
                 continue
-            repaired = generate_ie(ctx, steps, msg, symbols_path, feedback=feedback, system=system)
+            repaired = (generate_ie(ctx, steps, msg, symbols_path,
+                                    feedback=feedback, system=system)
+                        if system is not None else
+                        generate_ie(ctx, steps, msg, symbols_path, feedback=feedback))
             # 修复解析失败（空 ies）时保留原消息，避免越修越空
             if repaired.get("ies") or not (msgs[idx].get("ies") or []):
                 msgs[idx] = repaired

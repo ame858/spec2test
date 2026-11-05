@@ -24,8 +24,8 @@ sys.path.insert(0, HERE)
 import domains as domain_registry
 
 STRICTNESS = {
-    "strict": ("R1", "R2", "R3"),
-    "skip_lte_r2": ("R1", "R3"),
+    "strict": ("R1", "R2", "R3", "R4", "R5", "R6"),
+    "skip_lte_r2": ("R1", "R3", "R4", "R5", "R6"),
     "r1_only": ("R1",),
 }
 MODES = ("steps", "full", "repair_only")
@@ -88,11 +88,13 @@ def norm_strictness(value):
         key = value.strip().lower()
         if key in STRICTNESS:
             return key
-        rules = set(re.findall(r"r[123]", key))
+        rules = set(re.findall(r"r[1-6]", key))
         if rules == {"r1"}:
             return "r1_only"
         if rules == {"r1", "r3"}:
             return "skip_lte_r2"
+        if rules in ({"r1", "r2", "r3", "r4"}, {"r1", "r2", "r3", "r4", "r5", "r6"}):
+            return "strict"
     return "strict"
 
 
@@ -152,7 +154,7 @@ def list_candidates(case):
 
 
 def validate_intent(ir, strictness="strict"):
-    """确定性校验：R1/R2/R3，按严格度筛。"""
+    """确定性校验：R1/R2/R3/R4，按严格度筛，并返回保证范围。"""
     t0 = time.time()
     if not isinstance(ir, dict):
         raise ToolError("ir_required")
@@ -160,9 +162,11 @@ def validate_intent(ir, strictness="strict"):
     level = norm_strictness(strictness)
     violations = validate.validate(ir, _symbols())
     kept = filter_violations(violations, level)
+    import assurance
+    scope = assurance.build(ir, kept, level)
     return {"data": {"violations": kept, "dropped_by_strictness": len(violations) - len(kept),
                      "strictness": level,
-                     "verdict": "reject" if kept else "pass"},
+                     "verdict": "reject" if kept else "pass", "assurance": scope},
             "trace": _trace("validate_intent", t0, strictness=level)}
 
 

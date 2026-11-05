@@ -165,6 +165,9 @@ def finish(case, ir, a, sym_path):
         emit("validate", "failed", "校验异常：%s" % e)
 
     verdict = "reject" if viol else "pass"
+    import assurance
+    scope = assurance.build(ir, viol, getattr(a, "strictness", "strict"),
+                            abstained=ir.get("status") == "abstained")
 
     if not a.no_write:
         target = OUT_REJECTED if verdict == "reject" else OUT
@@ -172,14 +175,16 @@ def finish(case, ir, a, sym_path):
         ir_out = dict(ir)
         ir_out["verdict"] = verdict
         ir_out["violations"] = viol
+        ir_out["assurance"] = scope
         with open(os.path.join(target, case + ".json"), "w", encoding="utf-8") as f:
             json.dump(ir_out, f, ensure_ascii=False, indent=2)
         if verdict == "reject":
             emit("verdict", "rejected", "已拒收，未写入结果",
                  {"written_to": os.path.relpath(os.path.join(target, case + ".json"), ROOT)})
         else:
-            emit("verdict", "pass", "通过，产物已写入结果",
-                 {"written_to": os.path.relpath(os.path.join(target, case + ".json"), ROOT)})
+            emit("verdict", "pass", "范围内已验证，产物已写入结果",
+                 {"written_to": os.path.relpath(os.path.join(target, case + ".json"), ROOT),
+                  "assurance": scope})
 
     try:
         import score
@@ -199,7 +204,7 @@ def finish(case, ir, a, sym_path):
         emit("score", "ok" if verdict == "pass" else "rejected",
              head % (l1, "—" if l3 is None else "%.3f" % l3),
              {"L1": l1, "L3": l3, "gold_ies": len(gold), "gen_ies": len(gen),
-              "violations": viol, "verdict": verdict})
+              "violations": viol, "verdict": verdict, "assurance": scope})
     except Exception as e:
         emit("score", "failed", "评分异常：%s" % e)
     return 0
@@ -295,7 +300,9 @@ def main():
         cand = []
     else:
         try:
-            cand = gen_ie.candidate_messages(ctx, sym_path, PROFILE)
+            cand = (gen_ie.candidate_messages(ctx, sym_path, PROFILE)
+                    if PROFILE["id"] != "rrc"
+                    else gen_ie.candidate_messages(ctx, sym_path))
         except Exception as e:
             cand = []
             emit("candidates", "failed", "候选抽取异常：%s" % e)
@@ -351,7 +358,9 @@ def main():
                  {"steps": len(ir.get("steps") or []), "calls": 0})
         elif a.mode == "steps":
             import gen_steps
-            steps, meta = gen_steps.generate_steps(ctx, repairs=1, profile=PROFILE)
+            steps, meta = (gen_steps.generate_steps(ctx, repairs=1, profile=PROFILE)
+                           if PROFILE["id"] != "rrc"
+                           else gen_steps.generate_steps(ctx, repairs=1))
             if meta.get("error"):
                 emit("generate", "failed", "生成失败：%s" % meta["error"])
                 emit("validate", "skipped", "上游失败")
@@ -366,15 +375,20 @@ def main():
                   "seconds": round(time.time() - t0, 2)})
         else:
             import gen_steps
-            steps, meta = gen_steps.generate_steps(ctx, repairs=1, profile=PROFILE)
+            steps, meta = (gen_steps.generate_steps(ctx, repairs=1, profile=PROFILE)
+                           if PROFILE["id"] != "rrc"
+                           else gen_steps.generate_steps(ctx, repairs=1))
             if meta.get("error"):
                 # 解析失败不能当成“生成完成 0 步”继续往下走
                 emit("generate", "failed", "生成失败：%s" % meta["error"])
                 emit("validate", "skipped", "上游失败")
                 emit("score", "skipped", "上游失败")
                 return 1
-            ie = gen_ie.generate_all(ctx, steps, sym_path,
-                                     repairs=0, messages=cand or None, profile=PROFILE)
+            ie = (gen_ie.generate_all(ctx, steps, sym_path,
+                                      repairs=0, messages=cand or None, profile=PROFILE)
+                  if PROFILE["id"] != "rrc"
+                  else gen_ie.generate_all(ctx, steps, sym_path,
+                                           repairs=0, messages=cand or None))
             ir = {"case_id": case, "tp": parse_tp(ctx.get("test_purpose", "")),
                   "steps": steps, "messages": ie["messages"],
                   "status": ie["status"], "reason": ie.get("reason", ""),

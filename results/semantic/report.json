@@ -1,0 +1,337 @@
+{
+  "name": "NR NTN cellBarredNTN controlled semantic mutation set v1",
+  "source": "data/gold_ir/6.7.1.3.json",
+  "scope": "只验证 cellBarredNTN 三态取值与驻留行为；不是全协议语义评测",
+  "summary": {
+    "defects": 4,
+    "detected": 4,
+    "controls": 2,
+    "false_positives": 0,
+    "all_expected": true
+  },
+  "rows": [
+    {
+      "id": "valid_gold",
+      "kind": "control",
+      "note": "官方答案，三态均正确",
+      "detected": false,
+      "expected_conflict": false,
+      "correct": true,
+      "assurance_status": "verified_within_scope",
+      "violations": [],
+      "semantic": {
+        "profile": "nr_ntn_cell_barring_v1",
+        "contracts": 3,
+        "matched_values": 3,
+        "matched_behaviors": 3,
+        "claims": [
+          {
+            "tp": 1,
+            "expected_value": "absent",
+            "actual_value": "absent",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          },
+          {
+            "tp": 2,
+            "expected_value": "not_barred",
+            "actual_value": "not_barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          },
+          {
+            "tp": 3,
+            "expected_value": "barred",
+            "actual_value": "barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          }
+        ]
+      },
+      "unverified": [
+        {
+          "dimension": "完整协议时序",
+          "reason": "尚未建立状态机或顺序约束"
+        },
+        {
+          "dimension": "定时与超时",
+          "reason": "尚未校验定时器、等待窗口和边界值"
+        }
+      ]
+    },
+    {
+      "id": "mut_absent_to_notbarred",
+      "kind": "defect",
+      "note": "字段合法，但缺失场景被改成 notBarred",
+      "detected": true,
+      "expected_conflict": true,
+      "correct": true,
+      "assurance_status": "disproved",
+      "violations": [
+        {
+          "rule": "R4",
+          "path": "messages[SIB1].ies[0].value",
+          "detail": "TP 1 要求 cellBarredNTN=absent，产物给出 'notBarred'",
+          "counterexample": "保持其他条件不变时，该取值会触发相反的驻留结论"
+        }
+      ],
+      "semantic": {
+        "profile": "nr_ntn_cell_barring_v1",
+        "contracts": 3,
+        "matched_values": 3,
+        "matched_behaviors": 3,
+        "claims": [
+          {
+            "tp": 1,
+            "expected_value": "absent",
+            "actual_value": "not_barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "conflict"
+          },
+          {
+            "tp": 2,
+            "expected_value": "not_barred",
+            "actual_value": "not_barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          },
+          {
+            "tp": 3,
+            "expected_value": "barred",
+            "actual_value": "barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          }
+        ]
+      },
+      "unverified": [
+        {
+          "dimension": "完整协议时序",
+          "reason": "尚未建立状态机或顺序约束"
+        },
+        {
+          "dimension": "定时与超时",
+          "reason": "尚未校验定时器、等待窗口和边界值"
+        }
+      ]
+    },
+    {
+      "id": "mut_notbarred_to_barred",
+      "kind": "defect",
+      "note": "字段合法，但可驻留场景被改成 barred",
+      "detected": true,
+      "expected_conflict": true,
+      "correct": true,
+      "assurance_status": "disproved",
+      "violations": [
+        {
+          "rule": "R4",
+          "path": "messages[SIB1].ies[0].value",
+          "detail": "TP 2 要求 cellBarredNTN=not_barred，产物给出 'barred'",
+          "counterexample": "保持其他条件不变时，该取值会触发相反的驻留结论"
+        }
+      ],
+      "semantic": {
+        "profile": "nr_ntn_cell_barring_v1",
+        "contracts": 3,
+        "matched_values": 3,
+        "matched_behaviors": 3,
+        "claims": [
+          {
+            "tp": 1,
+            "expected_value": "absent",
+            "actual_value": "absent",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          },
+          {
+            "tp": 2,
+            "expected_value": "not_barred",
+            "actual_value": "barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "conflict"
+          },
+          {
+            "tp": 3,
+            "expected_value": "barred",
+            "actual_value": "barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          }
+        ]
+      },
+      "unverified": [
+        {
+          "dimension": "完整协议时序",
+          "reason": "尚未建立状态机或顺序约束"
+        },
+        {
+          "dimension": "定时与超时",
+          "reason": "尚未校验定时器、等待窗口和边界值"
+        }
+      ]
+    },
+    {
+      "id": "mut_barred_to_notbarred",
+      "kind": "defect",
+      "note": "字段合法，但禁止驻留场景被改成 notBarred",
+      "detected": true,
+      "expected_conflict": true,
+      "correct": true,
+      "assurance_status": "disproved",
+      "violations": [
+        {
+          "rule": "R4",
+          "path": "messages[SIB1].ies[0].value",
+          "detail": "TP 3 要求 cellBarredNTN=barred，产物给出 'notBarred'",
+          "counterexample": "保持其他条件不变时，该取值会触发相反的驻留结论"
+        }
+      ],
+      "semantic": {
+        "profile": "nr_ntn_cell_barring_v1",
+        "contracts": 3,
+        "matched_values": 3,
+        "matched_behaviors": 3,
+        "claims": [
+          {
+            "tp": 1,
+            "expected_value": "absent",
+            "actual_value": "absent",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          },
+          {
+            "tp": 2,
+            "expected_value": "not_barred",
+            "actual_value": "not_barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          },
+          {
+            "tp": 3,
+            "expected_value": "barred",
+            "actual_value": "not_barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "conflict"
+          }
+        ]
+      },
+      "unverified": [
+        {
+          "dimension": "完整协议时序",
+          "reason": "尚未建立状态机或顺序约束"
+        },
+        {
+          "dimension": "定时与超时",
+          "reason": "尚未校验定时器、等待窗口和边界值"
+        }
+      ]
+    },
+    {
+      "id": "mut_behavior_reversed",
+      "kind": "defect",
+      "note": "枚举值正确，但 TP2 预期行为写反",
+      "detected": true,
+      "expected_conflict": true,
+      "correct": true,
+      "assurance_status": "disproved",
+      "violations": [
+        {
+          "rule": "R4",
+          "path": "tp[2].then",
+          "detail": "cellBarredNTN=not_barred 时预期行为应为 camp，当前为 barred",
+          "counterexample": "该测试会把 not_barred 场景的 UE 行为判反"
+        }
+      ],
+      "semantic": {
+        "profile": "nr_ntn_cell_barring_v1",
+        "contracts": 3,
+        "matched_values": 3,
+        "matched_behaviors": 3,
+        "claims": [
+          {
+            "tp": 1,
+            "expected_value": "absent",
+            "actual_value": "absent",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          },
+          {
+            "tp": 2,
+            "expected_value": "not_barred",
+            "actual_value": "not_barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          },
+          {
+            "tp": 3,
+            "expected_value": "barred",
+            "actual_value": "barred",
+            "path": "messages[SIB1].ies[0].value",
+            "status": "verified"
+          }
+        ]
+      },
+      "unverified": [
+        {
+          "dimension": "完整协议时序",
+          "reason": "尚未建立状态机或顺序约束"
+        },
+        {
+          "dimension": "定时与超时",
+          "reason": "尚未校验定时器、等待窗口和边界值"
+        }
+      ]
+    },
+    {
+      "id": "boundary_missing_claim",
+      "kind": "control",
+      "note": "缺少第三个取值，应暴露为未验证而非伪造通过",
+      "detected": false,
+      "expected_conflict": false,
+      "correct": true,
+      "assurance_status": "verified_within_scope",
+      "violations": [],
+      "semantic": {
+        "profile": "nr_ntn_cell_barring_v1",
+        "contracts": 3,
+        "matched_values": 0,
+        "matched_behaviors": 3,
+        "claims": [
+          {
+            "tp": 1,
+            "expected_value": "absent",
+            "status": "unverified",
+            "reason": "没有可映射到该 TP 的字段取值"
+          },
+          {
+            "tp": 2,
+            "expected_value": "not_barred",
+            "status": "unverified",
+            "reason": "没有可映射到该 TP 的字段取值"
+          },
+          {
+            "tp": 3,
+            "expected_value": "barred",
+            "status": "unverified",
+            "reason": "没有可映射到该 TP 的字段取值"
+          }
+        ]
+      },
+      "unverified": [
+        {
+          "dimension": "完整协议时序",
+          "reason": "尚未建立状态机或顺序约束"
+        },
+        {
+          "dimension": "定时与超时",
+          "reason": "尚未校验定时器、等待窗口和边界值"
+        },
+        {
+          "dimension": "NTN 字段取值完整性",
+          "reason": "只有 0/3 个 TP 能映射到字段取值"
+        }
+      ]
+    }
+  ]
+}

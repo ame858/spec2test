@@ -1,0 +1,54 @@
+{
+  "rules": [
+    {
+      "id": "ORD-PAGING-BEFORE-SIB25-001",
+      "family": "ordering_dependency",
+      "kind": "order",
+      "scope": { "case": "6.7.1.10" },
+      "first": "Paging",
+      "then": ["SIB25"],
+      "allow_same_step": true,
+      "counterexample": "按当前顺序，SIB25 在 Paging 通知之前被处理，UE 不会按系统信息变更流程读取新 SIB。",
+      "source": { "spec": "TS 38.523-1", "clause": "6.7.1.10" },
+      "unverified": [
+        "定时器与修改周期",
+        "完整协议状态机"
+      ]
+    },
+    {
+      "id": "ORD-PAGING-BEFORE-SIB4-001",
+      "family": "ordering_dependency",
+      "kind": "order",
+      "scope": { "case": "6.7.1.10" },
+      "first": "Paging",
+      "then": ["SIB4"],
+      "allow_same_step": true,
+      "counterexample": "按当前顺序，SIB4 在 Paging 通知之前被处理，与系统信息变更通知的前置顺序矛盾。",
+      "source": { "spec": "TS 38.523-1", "clause": "6.7.1.10" },
+      "unverified": [
+        "定时器与修改周期",
+        "完整协议状态机"
+      ]
+    },
+    {
+      "id": "DEP-INTERFREQ-SIB4-001",
+      "family": "ordering_dependency",
+      "kind": "require",
+      "scope": { "case": ["6.7.1.5", "6.7.1.6"] },
+      "when": {
+        "tp_mentions": ["reselect"],
+        "evidence_mentions": ["sib4", "inter-frequency"]
+      },
+      "require": {
+        "messages_all": ["SIB4"],
+        "fields_any": ["dl-CarrierFreq"]
+      },
+      "counterexample": "测试目的涉及异频重选，但生成结果没有 SIB4 或其载频字段，无法支撑该重选结论。",
+      "source": { "spec": "TS 38.523-1", "clause": "6.7.1.5 / 6.7.1.6" },
+      "unverified": [
+        "SIB4 是否在所有重选场景中都是必要消息",
+        "重选优先级与门限的完整取值语义"
+      ]
+    }
+  ]
+}

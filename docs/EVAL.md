@@ -182,3 +182,41 @@ py -3.12 scripts/ab_orchestration.py --free-budget 8
   缺步骤或缺字段时判定为 incomplete（失败），不得记为通过。
 - 已缓存过的模型响应会让「固定管线」耗时趋近于 0，耗时对比只在同一批次、同一缓存状态下有意义。
 - 修复轮数只控制“校验驱动”的修复；结构性 JSON 解析重试固定 1 次，两组一致，避免把语法重试算成修复增益。
+
+---
+
+## 三类语义规则的分层评测（2026-11-05）
+
+规则族与判定：
+
+| 规则族 | 规则 | 判定对象 |
+|---|---|---|
+| `value_behavior` | R4 | 取值与预期 UE 行为是否一致 |
+| `field_hierarchy` | R5 | 字段是否位于规范允许的消息与嵌套路径 |
+| `ordering_dependency` | R6 | 事件顺序与必要内容依赖 |
+
+样本集：
+
+- 开发集 `data/semantic_set/dev/`：R4/R5/R6 各 4 缺陷 + 2 控制，另含 1 个 R6 证据不足样本。
+- 留出集 `data/semantic_set/holdout/`：R4 3+1、R5 2+1+1、R6 3+1。
+- 样本由 `python tools/build_semantic_set.py` 从本地 gold 重建；`data/` 不入库（ADR-0003）。
+- 规则文件 `tools/rules/*.json` 入库，可逐条审阅来源条款与 `unverified` 边界。
+
+评测命令与产物：
+
+```bash
+python tools/build_semantic_set.py
+python tools/semantic_set_eval.py   # -> results/semantic/set_report.json
+```
+
+报告口径：
+
+- 按规则族分别报“缺陷检出率、控制样本误报率、证据不足命中”，**不合并成一个总分**。
+- `insufficient` 不计入通过，也不计入误报。
+- 控制样本只要出现同族冲突即记误报。
+
+诚实边界：
+
+- 留出集与开发集在同一天、同一轮规则实现中编写，不是实现前预注册；只能表述为“独立样本”，不能称“预注册留出集”。
+- R5 只判定声明了路径（`path` 或点分 `name`）的 IR；只有叶子名时返回证据不足。
+- R6 只覆盖 `Paging` 与 `SIB25`/`SIB4` 的配置切片，以及 6.7.1.5/6.7.1.6 的异频重选依赖，不代表完整协议时序。
