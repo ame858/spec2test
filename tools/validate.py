@@ -13,6 +13,8 @@ import re
 import sys
 
 import constraints
+import validate_fsm
+import validate_uper
 
 STOP = {"the", "that", "with", "shall", "should", "from", "into", "this", "ue", "ss",
         "and", "not", "for", "does", "when", "then", "after", "before", "case", "cell"}
@@ -21,17 +23,6 @@ STOP = {"the", "that", "with", "shall", "should", "from", "into", "this", "ue", 
 NON_RRC = re.compile(
     r"^(PDCCH|PDSCH|PUSCH|PRACH|PUCCH|DCI|NAS|REGISTRATION|CONFIGURATION UPDATE|"
     r"Authentication|Security Mode|Registration)", re.I)
-
-# 人工复核的嵌套/别名字段：ASN.1 可达但自动抽取遗漏（TS 38.331 v19.4.0）。
-# 用于 R2 的消息作用域判定；不放进全局集合，避免把“字段放错消息”误判为合法。
-MESSAGE_FIELD_EXTRA = {
-    "SIB1": {"trackingAreaList", "mcc", "mnc"},
-    "SIB2": {"s-NonIntraSearch"},
-    "SIB19": {"ephemerisInfo-r17", "t-service-r17", "ta-Info-r17",
-              "epochTime-r17", "cellSpecificKoffset-r17",
-              "ntn-UlSyncValidityDuration-r17"},
-    "Paging": {"systemInfoModification"},
-}
 
 
 def norm(s):
@@ -98,7 +89,9 @@ def _skip_message(raw, patterns):
     return bool(NON_RRC.match(raw))
 
 
-def validate(ir, symbols):
+def validate(ir, symbols, codec=None, fsm=None):
+    """R1–R3 + constraints 恒开；R4（UPER 试编码）传 codec 时启用；
+    R5（RRC 时序状态机）传 fsm=True/dict 时启用。"""
     msgs = symbols["messages"]
     known = set(msgs) | set(symbols.get("known_uncovered", [])) | set(symbols.get("all_definitions", [])) | set(symbols.get("all_defined_names", []))
     gids = set(symbols.get("global_identifiers", []))
@@ -118,8 +111,9 @@ def validate(ir, symbols):
             out.append({"rule": "R1", "path": f"steps[{m.get('st')}].message",
                         "detail": f"unknown message: {'/'.join(unknown)}"})
 
-    extras = (symbols["manual_review_by_message"]
-              if "manual_review_by_message" in symbols else MESSAGE_FIELD_EXTRA)
+    # R2 的消息作用域字段完全来自符号表（build_symbols 的 ASN.1 递归展开）；
+    # 个别 PDF 抽取残缺的消息由符号表里的 manual_review_by_message 兜底，代码里不留白名单。
+    extras = symbols.get("manual_review_by_message") or {}
     for mt in ir.get("messages") or []:
         msg = (mt.get("message") or "").strip()
         if msg not in msgs:          # 未覆盖消息跳过 R2
@@ -140,6 +134,10 @@ def validate(ir, symbols):
                 detail = f"unknown field {nm!r} for {msg}"
             out.append({"rule": "R2", "path": f"messages[{msg}].ies[{k}].name",
                         "detail": detail})
+
+    # R4：ASN.1 UPER 真实二进制试编码（有 codec 才跑；失败进修复闭环）
+    if codec is not None:
+        out.extend(validate_uper.r4_violations(codec, ir.get("messages")))
 
     # R3：每条 TP 必须被至少一个步骤引用（兼容 tp_ref 列表与旧 tp 字符串）
     refs = set()
@@ -162,10 +160,21 @@ def validate(ir, symbols):
                 out.append({"rule": "R3", "path": f"tp[{idx}]",
                             "detail": "该 TP 无任何步骤引用（tp 列未出现）"})
     out.extend(constraints.violations(constraints.evaluate(ir)))
+
+    # R5：RRC 时序状态机（默认关闭；传 fsm=True 或域配置 dict 时启用）
+    if fsm:
+        cfg = fsm if isinstance(fsm, dict) else {}
+        out.extend(validate_fsm.fsm_violations(
+            ir.get("steps"),
+            init_state=cfg.get("init_state") or "RRC_IDLE",
+            transitions=cfg.get("transitions"),
+            prerequisites=cfg.get("prerequisites"),
+        ))
     return out
 
 
-def main(ir_dir, sym_path, out_path):
+def main(ir_dir, sym_path, out_path, asn_files=None, r5=False):
+    codec = validate_uper.load_uper_codec(asn_files) if asn_files else None
     symbols = json.load(open(sym_path, encoding="utf-8"))
     results, total = [], 0
     for name in sorted(os.listdir(ir_dir)):
@@ -176,7 +185,7 @@ def main(ir_dir, sym_path, out_path):
         ir = json.load(open(os.path.join(ir_dir, name), encoding="utf-8"))
         if not isinstance(ir, dict):
             continue
-        v = validate(ir, symbols)
+        v = validate(ir, symbols, codec=codec, fsm=r5)
         total += len(v)
         results.append({"file": name, "case_id": ir.get("case_id", name[:-5]),
                         "violations": v})

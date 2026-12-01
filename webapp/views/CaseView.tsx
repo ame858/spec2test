@@ -326,7 +326,7 @@ export function CaseView({ caseId, embedded = false }: { caseId: string; embedde
       };
     if (verdict === "reject")
       return {
-        status: "disproved", label: "已证伪", summary: `发现 ${out?.violations?.length ?? 0} 条冲突`,
+        status: "disproved", label: "已拒收", summary: `发现 ${out?.violations?.length ?? 0} 条冲突`,
         checked: [], unverified: [],
         conflicts: (out?.violations || []).map((v) => ({ ...v })),
       };
@@ -382,8 +382,8 @@ export function CaseView({ caseId, embedded = false }: { caseId: string; embedde
 
   if (loading) {
     return (
-      <div className="h-full overflow-y-auto scroll-thin">
-        <div className="mx-auto max-w-[1100px] px-6 py-6">
+      <div className="h-full min-w-0 overflow-y-auto scroll-thin">
+        <div className="mx-auto min-w-0 max-w-[1100px] px-4 py-6 pt-20 sm:px-6 sm:pt-6">
           <AsyncState state="loading" title={`正在读取用例 ${caseId}…`} />
         </div>
       </div>
@@ -392,8 +392,8 @@ export function CaseView({ caseId, embedded = false }: { caseId: string; embedde
 
   if (ie === null && out === null && !report) {
     return (
-      <div className="h-full overflow-y-auto scroll-thin">
-        <div className="mx-auto max-w-[1100px] px-6 py-6">
+      <div className="h-full min-w-0 overflow-y-auto scroll-thin">
+        <div className="mx-auto min-w-0 max-w-[1100px] px-4 py-6 pt-20 sm:px-6 sm:pt-6">
           <Button variant="subtle" onClick={() => router.push("/data")}>
             <ArrowLeft className="h-4 w-4" /> 返回数据面板
           </Button>
@@ -420,8 +420,8 @@ export function CaseView({ caseId, embedded = false }: { caseId: string; embedde
   }
 
   return (
-    <div className="h-full overflow-y-auto scroll-thin">
-      <div className={embedded ? "px-5 py-5" : "mx-auto max-w-[1100px] px-6 py-6"}>
+    <div className="h-full min-w-0 overflow-y-auto scroll-thin">
+      <div className={embedded ? "min-w-0 px-4 py-5 sm:px-5" : "mx-auto min-w-0 max-w-[1100px] px-4 py-6 pt-20 sm:px-6 sm:pt-6"}>
         {/* 导航条：返回与用例号是次要信息，唯一主操作是「在对话中继续」 */}
         <div className={embedded ? "hidden" : "flex flex-wrap items-center gap-2"}>
           <Button variant="subtle" onClick={() => router.push("/data")}>

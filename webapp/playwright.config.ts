@@ -1,8 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
-const PY = "http://127.0.0.1:8010";
-const UI = "http://localhost:3100";
-const PYTHON = process.env.PYTHON_CMD ?? (process.platform === "win32" ? "py -3.12" : "python3");
+const PY = process.env.PY_API_URL ?? "http://127.0.0.1:8010";
+const UI = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3100";
+const PYTHON = process.env.PYTHON_CMD ?? (process.platform === "win32" ? "py -3" : "python3");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -12,13 +12,13 @@ export default defineConfig({
     {
       command: `${PYTHON} ../scripts/serve.py --port 8010 --no-browser`,
       url: `${PY}/api/health`,
-      reuseExistingServer: false,
+      reuseExistingServer: !process.env.CI,
       timeout: 30000,
     },
     {
-      command: "npx next dev -p 3100",
+      command: "node node_modules/next/dist/bin/next dev -p 3100",
       url: UI,
-      reuseExistingServer: false,
+      reuseExistingServer: !process.env.CI,
       timeout: 120000,
       env: { PY_API_URL: PY },
     },

@@ -12,7 +12,11 @@ export function DomainSwitch() {
   }, []);
 
   return (
-    <div className="flex h-9 items-center rounded-full border border-line/80 bg-canvas/85 px-1 shadow-[0_1px_2px_rgb(0_0_0/0.04)] backdrop-blur">
+    <div
+      role="group"
+      aria-label="切换测试域"
+      className="flex h-9 items-center rounded-full border border-line/80 bg-canvas/85 px-1 shadow-[0_1px_2px_rgb(0_0_0/0.04)] backdrop-blur"
+    >
       {DOMAINS.map((d) => (
         <button
           key={d.id}

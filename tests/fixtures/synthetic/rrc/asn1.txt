@@ -1,0 +1,20 @@
+-- SYNTHETIC FIXTURE (虚构 ASN.1 片段，仅用于确定性回归校验)
+-- 警告：以下类型与字段均为自拟虚构，不对应、也不引自任何真实 3GPP ASN.1 定义。
+
+SynthSetupReq ::= SEQUENCE {
+    synthPrefInfo        SynthPrefInfo,
+    synthCapabilityMask  BIT STRING,
+    ...
+}
+
+SynthSibBlock ::= SEQUENCE {
+    synthCellBarred      BOOLEAN,
+    synthTacList        SynthTacList,
+    ...
+}
+
+SynthPrefInfo ::= SEQUENCE {
+    ...
+}
+
+SynthTacList ::= SEQUENCE (SIZE (1..maxSynthN)) OF OCTET STRING

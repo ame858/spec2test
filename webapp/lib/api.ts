@@ -1,5 +1,5 @@
 import type { RunOptions } from "./runParams";
-import { getDomain } from "./domain";
+import { getDomain, type DomainId } from "./domain";
 
 export type CaseItem = {  case: string;
   title: string;
@@ -97,7 +97,14 @@ export type SkillItem = {
   chars: number;
 };
 
-export type ToolItem = { name: string; model: boolean; eval_only: boolean };
+export type ToolItem = {
+  name: string;
+  label: string;
+  description: string;
+  category: string;
+  model: boolean;
+  eval_only: boolean;
+};
 
 export type Violation = { rule: string; path: string; detail: string };
 
@@ -173,12 +180,12 @@ const qs = (o: Record<string, string | number | undefined>) => {
 
 export const api = {
   health: () => call<any>("/api/health"),
-  cases: () => call<CaseItem[]>("/api/cases" + qs({ domain: getDomain() })),
+  cases: (domain = getDomain()) => call<CaseItem[]>("/api/cases" + qs({ domain })),
   getSettings: () => call<Settings>("/api/settings"),
   saveSettings: (s: Partial<Settings> & { api_key?: string }) =>
     call<any>("/api/settings", { method: "POST", body: JSON.stringify(s) }),
   test: (s?: Record<string, unknown>) =>
-    call<{ ok: boolean; latency_ms?: number; model_seen?: string; error?: string }>("/api/test", {
+    call<{ ok: boolean; latency_ms?: number; model_seen?: string; text?: string; error?: string }>("/api/test", {
       method: "POST",
       body: JSON.stringify(s || {}),
     }),
@@ -223,9 +230,9 @@ export const api = {
     }),
 
   chatGuide: (message: string, conversationId?: string) =>
-    call<{ action: "run" | "reply"; case?: string; say: string; source?: string; model?: string }>(
+    call<{ action: "run" | "reply"; case?: string; domain?: DomainId; say: string; source?: string; model?: string }>(
       "/api/chat",
-      { method: "POST", body: JSON.stringify({ message, conversation_id: conversationId, domain: getDomain() }) }
+      { method: "POST", body: JSON.stringify({ message, conversation_id: conversationId, domain: "auto" }) }
     ),
 
   run: (
@@ -234,9 +241,10 @@ export const api = {
     conversationId?: string,
     hitl?: boolean,
     dryRun?: boolean,
-    options?: RunOptions
+    options?: RunOptions,
+    domain?: DomainId
   ) =>
-    call<{ job_id: string; options?: RunOptions }>("/api/run", {
+    call<{ job_id: string; case: string; domain: DomainId; options?: RunOptions }>("/api/run", {
       method: "POST",
       body: JSON.stringify({
         case: caseId,
@@ -245,7 +253,7 @@ export const api = {
         hitl: Boolean(hitl),
         dry_run: Boolean(dryRun),
         options,
-        domain: getDomain(),
+        domain: domain ?? "auto",
       }),
     }),
   approveJob: (jobId: string, decision: "approve" | "reject", options?: RunOptions) =>
@@ -333,9 +341,10 @@ export async function runJob(
   signal: AbortSignal,
   conversationId?: string,
   onJobId?: (jobId: string) => void,
-  hitl?: boolean
+  hitl?: boolean,
+  domain?: DomainId
 ): Promise<Job> {
-  const { job_id } = await api.run(caseId, instruction, conversationId, hitl);
+  const { job_id } = await api.run(caseId, instruction, conversationId, hitl, false, undefined, domain);
   onJobId?.(job_id);
   const r = await streamJob(job_id, onUpdate, signal);
   if (signal.aborted) return r.job ?? { state: "done", log: [] };

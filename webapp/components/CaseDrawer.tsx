@@ -61,8 +61,8 @@ export function CaseDrawer() {
         }`}
       />
       <section
-        className={`absolute right-0 top-0 flex h-full w-[min(880px,94vw)] flex-col rounded-l-2xl border-l border-line/80 bg-canvas shadow-[-24px_0_60px_-24px_rgb(0_0_0/0.45)] transition-transform duration-[280ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
-          shown ? "translate-x-0" : "translate-x-full"
+        className={`absolute inset-x-0 bottom-0 flex h-[min(92dvh,56rem)] min-w-0 flex-col rounded-t-2xl border-t border-line/80 bg-canvas shadow-[0_-24px_60px_-24px_rgb(0_0_0/0.45)] transition-transform duration-[280ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform sm:inset-y-0 sm:left-auto sm:h-full sm:w-[min(880px,94vw)] sm:rounded-l-2xl sm:rounded-tr-none sm:border-l sm:border-t-0 sm:shadow-[-24px_0_60px_-24px_rgb(0_0_0/0.45)] ${
+          shown ? "translate-y-0 sm:translate-x-0" : "translate-y-full sm:translate-x-full sm:translate-y-0"
         }`}
       >
         <header className="flex items-center gap-3 border-b border-line/80 px-5 py-3">

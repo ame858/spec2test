@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "spec": "synthetic fixture",
+    "domain": "ml",
+    "note": "IOC 名当消息，属性当字段；全部为虚构脱敏符号，不对应任何真实 3GPP 规范，仅用于确定性回归校验。"
+  },
+  "messages": {
+    "SynthMlTestingFunction": {
+      "kind": "IOC",
+      "definition": "SynthMlTestingFunction",
+      "fields": [
+        "synthModelRef"
+      ],
+      "paths": [
+        "SynthMlTestingFunction.synthModelRef"
+      ]
+    },
+    "SynthMlTestingRequest": {
+      "kind": "IOC",
+      "definition": "SynthMlTestingRequest",
+      "fields": [
+        "requestStatus",
+        "synthModelRef",
+        "synthCancelFlag"
+      ],
+      "paths": [
+        "SynthMlTestingRequest.requestStatus",
+        "SynthMlTestingRequest.synthModelRef",
+        "SynthMlTestingRequest.synthCancelFlag"
+      ]
+    },
+    "SynthMlTestingReport": {
+      "kind": "IOC",
+      "definition": "SynthMlTestingReport",
+      "fields": [
+        "testingRequestRef",
+        "synthTestResult"
+      ],
+      "paths": [
+        "SynthMlTestingReport.testingRequestRef",
+        "SynthMlTestingReport.synthTestResult"
+      ]
+    }
+  },
+  "known_uncovered": [],
+  "global_identifiers": [],
+  "all_definitions": [],
+  "all_defined_names": [],
+  "non_message_patterns": [
+    "NOT_STARTED",
+    "IN_PROGRESS",
+    "SUSPENDED",
+    "FINISHED",
+    "CANCELLED"
+  ],
+  "manual_review_by_message": {}
+}

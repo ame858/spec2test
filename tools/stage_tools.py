@@ -249,7 +249,7 @@ def _skill_hint(names):
     import skills as skills_lib
     parts = []
     for n in names:
-        s = skills_lib.get_skill(n)
+        s = skills_lib.get_skill(n, active_domain().get("id"))
         if s:
             parts.append("## 技能：%s\n%s" % (s["name"], s["body"]))
     return ("\n\n".join(parts))[:4000]
@@ -302,37 +302,76 @@ def repair_step(ir, strictness="strict", skills=None):
 
 
 def repair_intent(ir, repairs=1, strictness="strict", skills=None):
-    """多轮修复闭环；每轮记录前后违规数，供 A/B 对照。"""
+    """多轮修复闭环：震荡/停滞硬停止，并给出 stop_reason 与逐轮 error_diff。
+
+    停止条件（任一满足即退出）：
+    - converged：违规清零；
+    - oscillation：本轮 error_sig 已出现在历史轮次里（改好 A 又引入 A）；
+    - stagnation：错误总数连续 2 轮未严格下降，或本轮无动作且无下降；
+    - max_rounds：修复轮次用完。
+    """
     t0 = time.time()
     if not isinstance(ir, dict):
         raise ToolError("ir_required")
+    import abstain_report as guard
     import validate
 
     syms = _symbols()
     cur = ir
-    initial = len(filter_violations(validate.validate(cur, syms), strictness))
+    violations = filter_violations(validate.validate(cur, syms), strictness)
+    initial = len(violations)
+    prev_sig = guard.violation_signature(violations)
+    prev_count = initial
+    seen = {prev_sig}
     rounds = []
+    stagnant = 0
+    stop_reason = "converged" if initial == 0 else "max_rounds"
+
     for i in range(max(0, int(repairs))):
         r = repair_step(cur, strictness, skills=skills)
         if r["before"] == 0:          # 已无违规，不算一轮
+            stop_reason = "converged"
             break
         cur = r["ir"]
-        rounds.append({"round": i + 1, "before": r["before"], "after": r["after"],
-                       "actions": r["actions"]})
-        if r["after"] >= r["before"] and not r["actions"]:
+        violations = filter_violations(validate.validate(cur, syms), strictness)
+        sig = guard.violation_signature(violations)
+        rounds.append({"round": i + 1, "before": r["before"], "after": len(violations),
+                       "actions": r["actions"],
+                       "error_diff": guard.signature_diff(prev_sig, sig)})
+        if not violations:
+            stop_reason = "converged"
             break
-    final = filter_violations(validate.validate(cur, syms), strictness)
-    return {"data": {"ir": cur, "initial": initial, "before": initial,
-                     "after": len(final), "repairs": len(rounds),
-                     "rounds": rounds, "violations": final},
-            "trace": _trace("repair_intent", t0, repairs=len(rounds))}
+        if sig in seen:               # A -> B -> A：同一问题集反复出现
+            stop_reason = "oscillation"
+            break
+        seen.add(sig)
+        if len(violations) >= r["before"] and not r["actions"]:
+            stop_reason = "stagnation"
+            break
+        stagnant = stagnant + 1 if len(violations) >= prev_count else 0
+        prev_sig, prev_count = sig, len(violations)
+        if stagnant >= 2:
+            stop_reason = "stagnation"
+            break
+    else:
+        stop_reason = "converged" if not violations else "max_rounds"
+
+    data = {"ir": cur, "initial": initial, "before": initial, "after": len(violations),
+            "repairs": len(rounds), "rounds": rounds, "violations": violations,
+            "stop_reason": stop_reason}
+    if stop_reason in ("oscillation", "stagnation"):
+        data["abstain"] = guard.abstain_payload(ir.get("case_id", ""), stop_reason,
+                                                rounds, violations, initial=initial)
+    return {"data": data,
+            "trace": _trace("repair_intent", t0, repairs=len(rounds),
+                            stop_reason=stop_reason)}
 
 
 def list_skills():
     """技能清单一览：不调用模型。"""
     t0 = time.time()
     import skills as skills_lib
-    return {"data": {"skills": skills_lib.list_skills()},
+    return {"data": {"skills": skills_lib.list_skills(active_domain().get("id"))},
             "trace": _trace("list_skills", t0)}
 
 
@@ -340,23 +379,33 @@ def use_skill(name):
     """取出一份技能的完整说明，供编排时按需加载。"""
     t0 = time.time()
     import skills as skills_lib
-    s = skills_lib.get_skill(name)
+    s = skills_lib.get_skill(name, active_domain().get("id"))
     if not s:
         raise ToolError("unknown_skill: %s" % name)
     return {"data": s, "trace": _trace("use_skill", t0, skill=s["name"])}
 
 
 TOOLS = {
-    "prepare_case": {"fn": prepare_case, "model": False, "eval_only": False},
-    "list_candidates": {"fn": list_candidates, "model": False, "eval_only": False},
-    "validate_intent": {"fn": validate_intent, "model": False, "eval_only": False},
-    "export_intent": {"fn": export_intent, "model": False, "eval_only": False},
-    "compare_gold": {"fn": compare_gold, "model": False, "eval_only": True},
-    "list_skills": {"fn": list_skills, "model": False, "eval_only": False},
-    "use_skill": {"fn": use_skill, "model": False, "eval_only": False},
-    "generate_steps": {"fn": generate_steps_tool, "model": True, "eval_only": False},
-    "generate_ies": {"fn": generate_ies_tool, "model": True, "eval_only": False},
-    "repair_intent": {"fn": repair_intent, "model": True, "eval_only": False},
+    "prepare_case": {"fn": prepare_case, "model": False, "eval_only": False,
+                     "label": "读取用例证据", "description": "读取用例切片、上下文和已有六阶段证据。", "category": "证据读取"},
+    "list_candidates": {"fn": list_candidates, "model": False, "eval_only": False,
+                        "label": "提取候选消息", "description": "从条款上下文中提取可能涉及的协议消息。", "category": "证据读取"},
+    "validate_intent": {"fn": validate_intent, "model": False, "eval_only": False,
+                        "label": "校验测试意图", "description": "检查消息、字段、目的覆盖和顺序依赖。", "category": "规则校验"},
+    "export_intent": {"fn": export_intent, "model": False, "eval_only": False,
+                      "label": "导出测试意图", "description": "导出当前测试意图与验证结果。", "category": "意图导出"},
+    "compare_gold": {"fn": compare_gold, "model": False, "eval_only": True,
+                     "label": "对照标准答案", "description": "评测专用的标准答案对照工具。", "category": "评测工具"},
+    "list_skills": {"fn": list_skills, "model": False, "eval_only": False,
+                    "label": "浏览技能库", "description": "列出当前域可用的规则与字段说明技能。", "category": "技能辅助"},
+    "use_skill": {"fn": use_skill, "model": False, "eval_only": False,
+                  "label": "读取技能说明", "description": "按需加载某项技能的完整过程说明。", "category": "技能辅助"},
+    "generate_steps": {"fn": generate_steps_tool, "model": True, "eval_only": False,
+                       "label": "生成测试步骤", "description": "调用模型生成结构化测试步骤。", "category": "模型生成"},
+    "generate_ies": {"fn": generate_ies_tool, "model": True, "eval_only": False,
+                     "label": "生成字段意图", "description": "调用模型补全消息字段与取值行为。", "category": "模型生成"},
+    "repair_intent": {"fn": repair_intent, "model": True, "eval_only": False,
+                      "label": "修复测试意图", "description": "调用模型修复校验未通过的测试意图。", "category": "模型生成"},
 }
 
 

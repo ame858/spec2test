@@ -1,3 +1,4 @@
+import pathlib
 import json
 import sys
 import types
@@ -6,6 +7,12 @@ import gen_ie
 import gen_steps
 import run_one
 import validate as validate_mod
+import pytest
+
+NEEDS_DATA = pytest.mark.skipif(
+    not (pathlib.Path(__file__).resolve().parents[1] / "data" / "symbols").is_dir(),
+    reason="需要本地 data/ 素材（仓库未入库，CI 不提供）",
+)
 
 
 def _args(no_write=False):
@@ -45,6 +52,7 @@ def test_validate_exception_rejects(tmp_path, monkeypatch, capsys):
     assert any(e["stage"] == "verdict" and e["status"] == "rejected" for e in ev)
 
 
+@NEEDS_DATA
 def test_generate_parse_failure_is_fatal(tmp_path, monkeypatch, capsys):
     """模型输出解析失败要暴露成生成失败，而不是“生成完成 steps=0”。"""
     monkeypatch.setattr(run_one, "OUT", str(tmp_path / "out"))
@@ -72,6 +80,7 @@ def test_generate_parse_failure_is_fatal(tmp_path, monkeypatch, capsys):
     assert any(e["stage"] == "validate" and e["status"] == "skipped" for e in ev)
 
 
+@NEEDS_DATA
 def test_dry_run_never_repairs(tmp_path, monkeypatch, capsys):
     """dry-run 不能触发修复（否则桩生成会意外调到模型）。"""
     monkeypatch.setattr(run_one, "OUT", str(tmp_path / "out"))

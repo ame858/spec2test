@@ -1,0 +1,16 @@
+SYNTHETIC FIXTURE — 虚构脱敏条款文本
+=====================================
+
+警告：本文件是 VeriSpec 双域回归使用的合成夹具，全部 IOC 名、属性名、条款编号
+与措辞均为自拟虚构，不对应、也不引自任何真实 3GPP 规范原文，无版权风险。
+
+域对应：本目录对应代码中的 domain_id = "ml"（工单称谓 ts_28_105 / TS 28.105）。
+
+条款编号：Synth-7.0.0.1（自拟编号，仅作夹具标识）
+
+1. 当 SynthMlTestingFunction 存在且已有一个训练好的合成模型时，授权的 MnS
+   消费者可创建关联该模型的 SynthMlTestingRequest；生产者启动测试并在完成后
+   给出 SynthMlTestingReport。
+2. SynthMlTestingFunction 包含 synthModelRef 引用。
+3. SynthMlTestingRequest 包含 requestStatus、synthModelRef 与 synthCancelFlag。
+4. SynthMlTestingReport 包含 testingRequestRef 与 synthTestResult。

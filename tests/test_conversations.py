@@ -43,3 +43,16 @@ def test_conversation_context_derives_state(tmp_path, monkeypatch):
     ctx = serve.conversation_context(conv["id"])
     assert ctx["state"]["active_case"] == "6.7.1.12"
     assert ctx["state"]["last_verdict"] == "abstained"
+
+
+def test_update_last_assistant_appends_plain_reply(tmp_path, monkeypatch):
+    monkeypatch.setattr(serve, "CONV_DIR", str(tmp_path / "conv"))
+    conv = serve.new_conv("plain-chat")
+    serve.append_message(conv["id"], "user", "你好")
+
+    saved = serve.update_last_assistant_message(conv["id"], "你好，我是 VeriSpec 助手。")
+
+    assert saved["role"] == "assistant"
+    detail = serve._load_conv(conv["id"])
+    assert [m["role"] for m in detail["messages"]] == ["user", "assistant"]
+    assert detail["messages"][-1]["content"] == "你好，我是 VeriSpec 助手。"

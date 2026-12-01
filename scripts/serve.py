@@ -8,11 +8,13 @@ API 见 docs/WEB-SPEC.md。密钥只写不读：GET /api/settings 只返回掩�
 """
 import argparse
 import copy
+import difflib
 import functools
 import http.server
 import json
 import os
 import re
+import secrets
 import socketserver
 import subprocess
 import sys
@@ -31,6 +33,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "tools"))     # 阶段工具与 MCP 共用实现
 import domains as domain_registry
 SETTINGS = os.path.join(ROOT, "data", "settings.json")
+RUNTIME_TOKEN = os.path.join(ROOT, "data", "runtime-token")
 CONV_DIR = os.path.join(ROOT, "data", "conversations")
 RUNS_FILE = os.path.join(ROOT, "data", "runs.jsonl")
 JOBS_DIR = os.path.join(ROOT, "data", "jobs")
@@ -41,9 +44,9 @@ RUN_ONE = os.path.join(HERE, "run_one.py")
 ORCHESTRATE = os.path.join(HERE, "orchestrate.py")
 AGENT_BUDGET = 8
 
-CATALOG_PROXY = ["claude-sonnet-4-6[1M]", "claude-opus-4-8[1M]", "claude-haiku-4-5"]
+CATALOG_PROXY = ["Codex-opus-4-8[1M]", "Codex-sonnet-4-6[1M]", "Codex-haiku-4-5", "glm-5.2[1M]"]
 NULLABLE_FIELDS = {"L1", "L3", "status", "verdict"}
-DENIED_BASENAMES = {"settings.json", "secret.bin"}
+DENIED_BASENAMES = {"settings.json", "secret.bin", "runtime-token"}
 
 LOG_DIR = os.path.join(ROOT, "data", "logs")
 LOG_PATH = os.path.join(LOG_DIR, "serve.log")
@@ -81,6 +84,8 @@ def _install_log_tee():
     sys.stderr = _Tee(sys.stderr, f)
 
 GUIDE_FALLBACK = {
+    "auto": ("你好！我可以自动识别 RRC 与 ML 测试场景，并把 3GPP 条款编译成可校验测试意图。"
+             "你可以直接给用例号（如 6.7.1.3、ml.1），或用一句话描述测试场景。"),
     "rrc": ("你好！我可以把 3GPP §6.7 的 NR NTN 测试条款编译成测试意图。"
             "你可以直接给用例号（如 6.7.1.3），或描述场景（如卫星小区被禁止、GNSS 禁用、Sintrasearch、PLMN 重选）。"),
     "ml": ("你好！当前是 ML 域，我可以把 3GPP TS 28.105 的 ML 模型测试条款编译成测试意图。"
@@ -89,8 +94,8 @@ GUIDE_FALLBACK = {
 
 PROVIDERS = ("proxy", "openai", "anthropic")
 DEFAULTS = {
-    "proxy": ("http://127.0.0.1:15721", ""),
-    "openai": ("https://api.deepseek.com/v1", ""),
+    "proxy": ("http://127.0.0.1:15721", "Codex-opus-4-8[1M]"),
+    "openai": ("https://api.openai.com/v1", "gpt-4.1-mini"),
     "anthropic": ("https://api.anthropic.com", ""),
 }
 
@@ -102,6 +107,29 @@ def norm_base(url):
         if u.endswith(suffix):
             u = u[: -len(suffix)].rstrip("/")
     return u
+
+
+def ensure_runtime_token():
+    """为 Python ↔ Next 服务端通信创建本机随机令牌；该文件不会被静态服务暴露。"""
+    try:
+        if os.path.exists(RUNTIME_TOKEN):
+            with open(RUNTIME_TOKEN, encoding="utf-8") as f:
+                token = f.read().strip()
+            if token:
+                return token
+        os.makedirs(os.path.dirname(RUNTIME_TOKEN), exist_ok=True)
+        token = secrets.token_urlsafe(32)
+        tmp = RUNTIME_TOKEN + "." + uuid.uuid4().hex + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(token)
+        os.replace(tmp, RUNTIME_TOKEN)
+        try:
+            os.chmod(RUNTIME_TOKEN, 0o600)
+        except Exception:
+            pass
+        return token
+    except Exception:
+        return ""
 
 _jobs = {}
 _jobs_lock = threading.Lock()
@@ -224,8 +252,9 @@ def load_settings():
     if not s["base_url"]:
         s["base_url"] = DEFAULTS[s["provider"]][0]
     s["base_url"] = norm_base(s["base_url"])
-    # 模型没有缺省值：由用户在「获取模型列表」后显式选择。
     s["model"] = (s.get("model") or "").strip()
+    if not s["model"] and s["provider"] == "proxy":
+        s["model"] = DEFAULTS["proxy"][1]
     # 密钥不写明文：优先安全存储，其次环境变量，最后兼容旧 settings.json
     s["api_key"] = (s.get("api_key") or "").strip() or secret_store.load_key()
     return s
@@ -361,7 +390,7 @@ def append_message(cid, role, content, **extra):
 
 
 def update_last_assistant_message(cid, content):
-    """用完整回答替换最近一条 assistant 摘要；保留 verdict/stages 等结构化字段。"""
+    """用完整回答替换最近一条 assistant 摘要；普通问答无摘要时直接追加。"""
     with _conv_lock:
         conv = _load_conv(cid)
         if conv is None:
@@ -372,7 +401,10 @@ def update_last_assistant_message(cid, content):
                 m.pop("summary", None)
                 _save_conv(conv)
                 return m
-        return None
+        msg = {"role": "assistant", "content": content, "at": int(time.time())}
+        conv["messages"].append(msg)
+        _save_conv(conv)
+        return msg
 
 
 def update_conv_state(cid, **kw):
@@ -567,19 +599,74 @@ def list_cases(domain="rrc"):
     return cases
 
 
+def closest_case_id(cid, supported):
+    """优先识别点分编号末两段转置，再退回普通字符串相似度。"""
+    parts = cid.split(".")
+    if len(parts) >= 2:
+        swapped = ".".join(parts[:-2] + [parts[-1], parts[-2]])
+        if swapped in supported:
+            return swapped
+    nearest = difflib.get_close_matches(cid, supported, n=1, cutoff=0.6)
+    return nearest[0] if nearest else None
+
+
+def normalize_case_id(cid, domain=None):
+    """统一入口只修正常见 ML 拼写；RRC 编号保持原样。"""
+    compact = re.sub(r"\s+", "", str(cid or "").strip())
+    if domain in (None, "auto", "ml"):
+        m = re.match(r"^m(?:l|1)\.(\d+)$", compact, re.I)
+        if m:
+            return "ml.%s" % m.group(1)
+    return compact
+
+
+def resolve_case(cid, requested_domain="auto"):
+    """在一个或两个域目录中确定性解析用例号，不用标题猜测业务语义。"""
+    domains = [requested_domain] if requested_domain in ("rrc", "ml") else ["rrc", "ml"]
+    candidates = []
+    catalogs = {}
+    for domain in domains:
+        items = list_cases(domain)
+        catalogs[domain] = items
+        canonical = normalize_case_id(cid, domain)
+        candidates.extend({"case": item["case"], "domain": domain,
+                           "title": item.get("title", "")}
+                          for item in items if item.get("case") == canonical)
+    if len(candidates) == 1:
+        return {"status": "resolved", **candidates[0]}
+    if len(candidates) > 1:
+        return {"status": "ambiguous", "candidates": candidates}
+
+    suggestions = []
+    for domain in domains:
+        supported = [item.get("case") for item in catalogs[domain] if item.get("case")]
+        suggestion = closest_case_id(normalize_case_id(cid, domain), supported)
+        if suggestion:
+            suggestions.append({"case": suggestion, "domain": domain})
+    supported = [{"case": item.get("case"), "domain": domain}
+                 for domain in domains for item in catalogs[domain] if item.get("case")]
+    return {"status": "unknown", "supported": supported,
+            "suggestion": suggestions[0] if suggestions else None}
+
+
 def build_guide_system(cases, domain="rrc"):
-    d = domain_registry.get(domain)
-    scope = {"rrc": "3GPP TS 38.523-1 §6.7 中以下 NR NTN 测试用例",
-             "ml": "3GPP TS 28.105 §6.2c 中以下 ML 模型测试用例"}.get(
-                 d["id"], "%s 中以下测试用例" % d["label"])
-    lines = ["%s — %s" % (c.get("case"), c.get("title") or "") for c in cases]
+    if domain == "auto":
+        scope = "3GPP TS 38.523-1 RRC 与 TS 28.105 ML 两域中以下测试用例"
+        lines = ["[%s] %s — %s" % (str(c.get("domain", "")).upper(),
+                                    c.get("case"), c.get("title") or "") for c in cases]
+    else:
+        d = domain_registry.get(domain)
+        scope = {"rrc": "3GPP TS 38.523-1 §6.7 中以下 NR NTN 测试用例",
+                 "ml": "3GPP TS 28.105 §6.2c 中以下 ML 模型测试用例"}.get(
+                     d["id"], "%s 中以下测试用例" % d["label"])
+        lines = ["%s — %s" % (c.get("case"), c.get("title") or "") for c in cases]
     return (
         "你是 Spec2Test 的输入理解助手。系统唯一能处理的是 " + scope + "：\n"
         + "\n".join(lines)
         + "\n\n用户可能只是打招呼、问你能做什么、描述一个测试场景、给用例号，或说得含糊。"
         "请判断用户意图，只输出一个 JSON 对象（不要代码围栏）：\n"
         "- 若用户的话能对应到上面某个用例（包括按场景描述，如卫星小区被禁止、GNSS 禁用、Sintrasearch、PLMN 重选等），输出 "
-        '{"action":"run","case":"<id>","say":"<1-2 句白话，说明这条用例在测什么，不要只说‘处理 X’>"}\n'
+        '{"action":"run","case":"<id>","domain":"<rrc|ml>","say":"<1-2 句白话，说明这条用例在测什么，不要只说‘处理 X’>"}\n'
         "- 否则输出 "
         '{"action":"reply","say":"<简体中文，最多 3 句；先白话回答，再出现术语时顺带解释；'
         '问能做什么就给 1-2 个具体示例；范围外就说明只覆盖上面列出的用例；含糊就追问一个最关键的点>"}\n'
@@ -901,7 +988,7 @@ def _attach_job_result(conversation_id, jid, job):
                        job_id=jid, case=job.get("case"), stages=job.get("stages") or [],
                        verdict=None, L1=None, L3=None, status="failed",
                        summary=content, explain=_explain_of(job.get("case")))
-        update_conv_state(conversation_id, active_case=job.get("case"),
+        update_conv_state(conversation_id, active_case=job.get("case"), active_domain=job.get("domain"),
                           last_job_id=jid, last_verdict="failed")
         return
     if approval in ("rejected", "timeout") or job.get("verdict") == "canceled":
@@ -912,7 +999,7 @@ def _attach_job_result(conversation_id, jid, job):
                        job_id=jid, case=job.get("case"), stages=[],
                        verdict="canceled", L1=None, L3=None, status="canceled",
                        summary=content, explain=_explain_of(job.get("case")))
-        update_conv_state(conversation_id, active_case=job.get("case"),
+        update_conv_state(conversation_id, active_case=job.get("case"), active_domain=job.get("domain"),
                           last_job_id=jid, last_verdict="canceled")
         return
     detail = ((job.get("result") or {}).get("detail") or {})
@@ -940,7 +1027,7 @@ def _attach_job_result(conversation_id, jid, job):
                    stages=job.get("stages") or [],
                    verdict=verdict, L1=L1, L3=L3, status=status,
                    summary=content, explain=_explain_of(job.get("case")))
-    update_conv_state(conversation_id, active_case=job.get("case"),
+    update_conv_state(conversation_id, active_case=job.get("case"), active_domain=job.get("domain"),
                       last_job_id=jid, last_verdict=verdict)
 
 
@@ -1076,6 +1163,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         if path == "/data/_source.json":
             return self._json({"source": self._data_source()})
+        if path == "/api/internal/runtime-config":
+            expected = ensure_runtime_token()
+            supplied = (self.headers.get("X-VeriSpec-Internal") or "").strip()
+            if not expected or not supplied or not secrets.compare_digest(expected, supplied):
+                return self._json({"error": "forbidden"}, 403)
+            s = load_settings()
+            return self._json({"provider": s["provider"], "base_url": s["base_url"],
+                               "model": s["model"], "temperature": s["temperature"],
+                               "api_key": s.get("api_key", "")})
         if path == "/api/health":
             s = load_settings()
             return self._json({"ok": True, "python": sys.version.split()[0],
@@ -1195,7 +1291,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._json({"skills": skills_lib.list_skills()})
         if path == "/api/tools":
             import stage_tools
-            return self._json({"tools": [{"name": k, "model": v["model"],
+            return self._json({"tools": [{"name": k, "label": v["label"],
+                                          "description": v["description"],
+                                          "category": v["category"],
+                                          "model": v["model"],
                                           "eval_only": v["eval_only"]}
                                          for k, v in stage_tools.TOOLS.items()]})
         if path == "/api/explain":
@@ -1289,7 +1388,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 "sys.path.insert(0,'tools');"
                 "import llm;"
                 "t0=time.time();"
-                "txt,stop=llm.complete([{'role':'user','content':'ping'}],max_tokens=1,timeout=15);"
+                "txt,stop=llm.complete([{'role':'user','content':'只回复 OK'}],max_tokens=8,timeout=15);"
                 "print(json.dumps({'ok':True,'latency_ms':int((time.time()-t0)*1000),"
                 "'model_seen':getattr(llm,'LAST_MODEL',None),'text':(txt or '')[:40]}))"
             )
@@ -1317,7 +1416,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/chat":
             body = self._body()
             msg = (body.get("message") or "").strip()[:800]
-            domain = (body.get("domain") or "rrc").strip()
+            domain = (body.get("domain") or "auto").strip()
+            if domain not in ("auto", "rrc", "ml"):
+                return self._json({"error": "unknown_domain"}, 400)
             fallback_say = GUIDE_FALLBACK.get(domain, GUIDE_FALLBACK["rrc"])
             fallback = {"action": "reply", "say": fallback_say, "source": "fallback"}
             if not msg:
@@ -1326,7 +1427,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             s = load_settings()
             if not credential_ok(s):
                 return self._json(fallback)
-            cases = list_cases(domain)
+            cases = (list_cases(domain) if domain != "auto" else
+                     [item for did in ("rrc", "ml") for item in list_cases(did)])
             system = build_guide_system(cases, domain)
             conv_id = (body.get("conversation_id") or "").strip() or None
             mem = (conversation_context(conv_id)
@@ -1337,7 +1439,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                                 + json.dumps(mem, ensure_ascii=False))
                 system += ("\n\n你会收到 [会话上下文]：最近对话与会话状态。"
                            "用户可能用“它/这个用例/刚才那个”指代 state.active_case；"
-                           "若 action=run 未给出 case，可沿用 active_case。")
+                           "若 action=run 未给出 case，可沿用 active_case 与 active_domain。")
             probe = (
                 "import sys,json;"
                 "sys.path.insert(0,'tools');"
@@ -1364,13 +1466,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if not payload:
                     return self._json(fallback)
                 parsed = payload.get("parsed") or {}
-                valid = {c.get("case") for c in cases}
                 cid = (parsed.get("case") or "").strip() or \
                       ((mem.get("state") or {}).get("active_case") or "")
                 say = (parsed.get("say") or "").strip()
                 if parsed.get("action") == "run":
-                    if cid in valid:
-                        return self._json({"action": "run", "case": cid,
+                    parsed_domain = (parsed.get("domain") or "").strip()
+                    remembered_domain = ((mem.get("state") or {}).get("active_domain") or "").strip()
+                    resolve_domain = domain
+                    if domain == "auto":
+                        if parsed_domain in ("rrc", "ml"):
+                            resolve_domain = parsed_domain
+                        elif remembered_domain in ("rrc", "ml"):
+                            resolve_domain = remembered_domain
+                    resolved = resolve_case(cid, resolve_domain)
+                    if resolved.get("status") == "resolved":
+                        return self._json({"action": "run", "case": resolved["case"],
+                                           "domain": resolved["domain"],
                                            "say": say or ("好的，处理 %s。" % cid),
                                            "model": payload.get("model")})
                     return self._json(dict(fallback, model=payload.get("model")))
@@ -1437,15 +1548,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             cid = (body.get("case") or "").strip()
             if not cid:
                 return self._json({"error": "missing_case"}, 400)
-            domain = (body.get("domain") or "rrc").strip()
-            try:
-                domain_registry.get(domain)
-            except KeyError:
+            requested_domain = (body.get("domain") or "auto").strip()
+            if requested_domain not in ("auto", "rrc", "ml"):
                 return self._json({"error": "unknown_domain"}, 400)
-            if cid not in {c.get("case") for c in list_cases(domain)}:
-                return self._json({"error": "unknown_case"}, 400)
+            resolved = resolve_case(cid, requested_domain)
+            if resolved.get("status") == "ambiguous":
+                return self._json({"error": "ambiguous_case", "case": cid,
+                                   "candidates": resolved.get("candidates", [])}, 400)
+            if resolved.get("status") != "resolved":
+                supported = resolved.get("supported", [])
+                suggestion = resolved.get("suggestion")
+                if requested_domain != "auto":
+                    supported = [item.get("case") for item in supported]
+                    suggestion = suggestion.get("case") if suggestion else None
+                return self._json({"error": "unknown_case", "case": cid,
+                                   "domain": requested_domain,
+                                   "supported": supported,
+                                   "suggestion": suggestion}, 400)
+            cid = resolved["case"]
+            domain = resolved["domain"]
             s = load_settings()
-            if not credential_ok(s):
+            # dry-run 只走本地桩和确定性校验，不应依赖模型凭据。
+            if not body.get("dry_run") and not credential_ok(s):
                 return self._json({"error": "no_credential"}, 400)
             conv_id = (body.get("conversation_id") or "").strip() or None
             if conv_id and _load_conv(conv_id) is None:
@@ -1476,7 +1600,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         append_message(conv_id, "user", instruction)
                 jid = start_job(cid, bool(body.get("dry_run")), conv_id,
                                 hitl=bool(body.get("hitl")), options=opts, domain=domain)
-            return self._json({"job_id": jid, "options": opts})
+            return self._json({"job_id": jid, "case": cid, "domain": domain,
+                               "options": opts})
         return self._json({"error": "not_found"}, 404)
 
     def do_PATCH(self):
@@ -1555,6 +1680,7 @@ def main():
 
     Handler.root = ROOT
     secret_store.migrate()
+    ensure_runtime_token()
     load_jobs()
     url = "http://%s:%d/api/health" % (args.host, args.port)
     handler = functools.partial(Handler, directory=ROOT)

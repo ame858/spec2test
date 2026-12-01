@@ -5,10 +5,18 @@ cd "$(dirname "$0")"
 
 PY="${PY:-python}"
 SPEC="${SPEC:-_scratch/spec/v19.pdf}"
+SPEC_TXT="${SPEC_TXT:-_scratch/spec/v19.txt}"
+mkdir -p "$(dirname "$SPEC_TXT")"
+
+if [ ! -f "$SPEC" ]; then
+  echo "[缺少规范] $SPEC"
+  echo "请先运行 scripts/fetch_specs.sh，或用 SPEC 指定已获合法来源的本地文件。"
+  exit 1
+fi
 
 echo "[1/6] 基准（需要规范 PDF 与 pdftotext）"
-[ -f _scratch/spec/v19.txt ] || pdftotext -layout "$SPEC" _scratch/spec/v19.txt
-"$PY" tools/extract_cases.py _scratch/spec/v19.txt data/benchmark/v0
+[ -f "$SPEC_TXT" ] || pdftotext -layout "$SPEC" "$SPEC_TXT"
+"$PY" tools/extract_cases.py "$SPEC_TXT" data/benchmark/v0
 "$PY" tools/pdf_steps.py "$SPEC" data/ir/steps_pdf
 "$PY" tools/pdf_ie.py "$SPEC" data/ir/ie
 "$PY" tools/leaf_ies.py

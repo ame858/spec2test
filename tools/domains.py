@@ -1,79 +1,70 @@
-"""域注册表：一套规范对应一组路径、词表与提示词。
+"""域注册表：一个域 = domains/<id>/domain.yaml（配置）+ domains/<id>/skills/（专属技能）。
 
-六阶段骨架不随域改变；这里只放「换个域就要换」的东西。
+六阶段骨架不随域改变；换域只需换目录，不改主代码。
+路径写在 YAML 里时相对仓库根目录，这里统一解析成绝对路径。
+
+别名：nr_ntn -> rrc（NR NTN RRC 子集）、ts_28_105 -> ml（TS 28.105 AI/ML 管理）。
 """
+import functools
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DATA = os.path.join(ROOT, "data")
+DOMAINS_DIR = os.path.join(ROOT, "domains")
 
-RRC_STEPS_SYSTEM = (
-    "你是 3GPP 测试规范助手。只输出 JSON，不要解释。格式："
-    '{"steps":[{"st":1,"actor":"SS","direction":"S->U","message":"消息名或空串","tp_ref":[1]}]}。'
-    "每条步骤必须含 st(整数)、actor(SS 或 UE)、direction(S->U 或 U->S)、message(字符串，未知则空串)。"
-)
-
-RRC_IE_SYSTEM = (
-    "你是 3GPP RRC 信令内容助手。只输出 JSON，不要解释。"
-    '格式：{"message":"<消息名>","derivation_path":"<模板来源>",'
-    '"ies":[{"name":"<字段名>","value":"<取值>","condition":"<条件或空串>"}]}。'
-    "字段名必须是该消息 ASN.1 里真实存在的字段；取值写具体值（如 10、true、Not present）。"
-    "若 validation_errors 非空，必须修正这些字段：只能使用 default_template_fields "
-    "或全局标识符里的字段。"
-)
-
-ML_STEPS_SYSTEM = (
-    "你是 3GPP AI/ML 管理规范助手。只输出 JSON，不要解释。格式："
-    '{"steps":[{"st":1,"actor":"MnS consumer","direction":"consumer->producer",'
-    '"message":"IOC 名或空串","tp_ref":[1]}]}。'
-    "每条步骤必须含 st(整数)、actor(MnS consumer 或 MnS producer)、"
-    "direction(consumer->producer 或 producer->consumer)、message(字符串，未知则空串)。"
-    "message 只能取信息模型里存在的 IOC 名。"
-)
-
-ML_IE_SYSTEM = (
-    "你是 3GPP AI/ML 管理信息模型助手。只输出 JSON，不要解释。"
-    '格式：{"message":"<IOC 名>","derivation_path":"<模板来源>",'
-    '"ies":[{"name":"<属性名>","value":"<取值>","condition":"<条件或空串>"}]}。'
-    "属性名必须是该 IOC 在 TS 28.105 第 7 章里真实存在的属性；取值写具体值。"
-    "若 validation_errors 非空，必须修正这些字段：只能使用 default_template_fields "
-    "或全局标识符里的属性。"
-)
-
-DOMAINS = {
-    "rrc": {
-        "id": "rrc",
-        "label": "RRC 域",
-        "bench": os.path.join(DATA, "benchmark", "v0"),
-        "ctx": os.path.join(DATA, "ctx"),
-        "symbols": os.path.join(DATA, "symbols", "rrc_symbols.json"),
-        "actors": ("SS", "UE"),
-        "directions": ("S->U", "U->S"),
-        "generic_message_names": False,
-        "steps_system": RRC_STEPS_SYSTEM,
-        "ie_system": RRC_IE_SYSTEM,
-    },
-    "ml": {
-        "id": "ml",
-        "label": "ML 域",
-        "bench": os.path.join(DATA, "benchmark", "ml"),
-        "ctx": os.path.join(DATA, "ctx", "ml"),
-        "symbols": os.path.join(DATA, "symbols", "ml_symbols.json"),
-        "actors": ("MnS consumer", "MnS producer"),
-        "directions": ("consumer->producer", "producer->consumer"),
-        "generic_message_names": True,
-        "steps_system": ML_STEPS_SYSTEM,
-        "ie_system": ML_IE_SYSTEM,
-    },
+ALIASES = {
+    "nr_ntn": "rrc", "nr-ntn": "rrc", "nrntn": "rrc",
+    "ts_28_105": "ml", "ts-28-105": "ml", "ts28105": "ml",
 }
+
+
+def _yaml():
+    try:
+        import yaml
+    except ImportError as exc:  # pragma: no cover - 依赖缺失时给出可执行提示
+        raise RuntimeError("domain packs need PyYAML: pip install -r requirements.txt") from exc
+    return yaml
+
+
+def _resolve(value):
+    if not isinstance(value, str) or not value:
+        return value
+    return value if os.path.isabs(value) else os.path.join(ROOT, value)
+
+
+@functools.lru_cache(maxsize=None)
+def load(domain_id):
+    """读取并规范化一个域的配置；未知域抛 KeyError。"""
+    path = os.path.join(DOMAINS_DIR, domain_id, "domain.yaml")
+    if not os.path.isfile(path):
+        raise KeyError("unknown domain: %s" % domain_id)
+    with open(path, encoding="utf-8") as f:
+        cfg = _yaml().safe_load(f) or {}
+
+    cfg["id"] = cfg.get("id") or domain_id
+    for key in ("bench", "ctx", "symbols"):
+        cfg[key] = _resolve(cfg.get(key))
+    cfg["skills_dir"] = os.path.join(DOMAINS_DIR, domain_id, "skills")
+    cfg["actors"] = tuple(cfg.get("actors") or ())
+    cfg["directions"] = tuple(cfg.get("directions") or ())
+    cfg["steps_system"] = cfg.get("steps_system") or ""
+    cfg["ie_system"] = cfg.get("ie_system") or ""
+    cfg["symbols_targets"] = list(cfg.get("symbols_targets") or [])
+    cfg["non_message_patterns"] = list(cfg.get("non_message_patterns") or [])
+    return cfg
 
 
 def get(name=None):
     key = (name or os.environ.get("VERISPEC_DOMAIN") or "rrc").strip().lower()
-    if key not in DOMAINS:
-        raise KeyError("unknown domain: %s" % key)
-    return DOMAINS[key]
+    key = ALIASES.get(key, key)
+    return load(key)
+
+
+def list_domains():
+    if not os.path.isdir(DOMAINS_DIR):
+        return []
+    return sorted(d for d in os.listdir(DOMAINS_DIR)
+                  if os.path.isfile(os.path.join(DOMAINS_DIR, d, "domain.yaml")))
 
 
 def list_cases(name=None):

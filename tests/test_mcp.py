@@ -1,10 +1,17 @@
 """MCP server（stdio）：协议握手、工具可见性、调用与错误。"""
+import pathlib
 import json
 import subprocess
 import sys
 
 import serve
 import mcp_server
+import pytest
+
+NEEDS_DATA = pytest.mark.skipif(
+    not (pathlib.Path(__file__).resolve().parents[1] / "data" / "symbols").is_dir(),
+    reason="需要本地 data/ 素材（仓库未入库，CI 不提供）",
+)
 
 
 def _call(method, params=None, req_id=1):
@@ -37,6 +44,7 @@ def test_tools_list_hides_model_and_eval_tools_by_default():
     assert "generate_steps" in full and "compare_gold" not in full
 
 
+@NEEDS_DATA
 def test_tool_call_returns_json_text():
     out = mcp_server.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                              "params": {"name": "list_candidates",

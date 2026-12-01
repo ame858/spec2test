@@ -1,0 +1,25 @@
+id: rrc
+label: RRC 域
+aliases: [nr_ntn, nr-ntn]
+
+# 路径相对仓库根目录；domains.py 负责解析成绝对路径
+bench: data/benchmark/v0
+ctx: data/ctx
+symbols: data/symbols/rrc_symbols.json
+
+actors: [SS, UE]
+directions: [S->U, U->S]
+generic_message_names: false
+semantic_profile: nr_ntn_cell_barring_v1
+
+# build_symbols.py 默认抽取目标
+symbols_targets: [SIB1, SIB2, SIB4, SIB5, SIB19, SIB25, Paging]
+
+# R1 跳过模式：留空时 validate.py 退回内置的物理层/NAS 写法
+non_message_patterns: []
+
+steps_system: |
+  你是 3GPP 测试规范助手。只输出 JSON，不要解释。格式：{"steps":[{"st":1,"actor":"SS","direction":"S->U","message":"消息名或空串","tp_ref":[1]}]}。每条步骤必须含 st(整数)、actor(SS 或 UE)、direction(S->U 或 U->S)、message(字符串，未知则空串)。
+
+ie_system: |
+  你是 3GPP RRC 信令内容助手。只输出 JSON，不要解释。格式：{"message":"<消息名>","derivation_path":"<模板来源>","ies":[{"name":"<字段名>","value":"<取值>","condition":"<条件或空串>"}]}。字段名必须是该消息 ASN.1 里真实存在的字段；取值写具体值（如 10、true、Not present）。若 validation_errors 非空，必须修正这些字段：只能使用 default_template_fields 或全局标识符里的字段。

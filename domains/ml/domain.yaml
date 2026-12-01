@@ -1,0 +1,23 @@
+id: ml
+label: ML 域
+aliases: [ts_28_105, ts-28-105]
+
+bench: data/benchmark/ml
+ctx: data/ctx/ml
+symbols: data/symbols/ml_symbols.json
+
+actors: [MnS consumer, MnS producer]
+directions: [consumer->producer, producer->consumer]
+generic_message_names: true
+semantic_profile: ts_28_105_ml_v1
+
+# 该域符号表由 IOC 模板生成，不做 ASN.1 抽取
+symbols_targets: []
+
+non_message_patterns: []
+
+steps_system: |
+  你是 3GPP AI/ML 管理规范助手。只输出 JSON，不要解释。格式：{"steps":[{"st":1,"actor":"MnS consumer","direction":"consumer->producer","message":"IOC 名或空串","tp_ref":[1]}]}。每条步骤必须含 st(整数)、actor(MnS consumer 或 MnS producer)、direction(consumer->producer 或 producer->consumer)、message(字符串，未知则空串)。message 只能取信息模型里存在的 IOC 名。
+
+ie_system: |
+  你是 3GPP AI/ML 管理信息模型助手。只输出 JSON，不要解释。格式：{"message":"<IOC 名>","derivation_path":"<模板来源>","ies":[{"name":"<属性名>","value":"<取值>","condition":"<条件或空串>"}]}。属性名必须是该 IOC 在 TS 28.105 第 7 章里真实存在的属性；取值写具体值。若 validation_errors 非空，必须修正这些字段：只能使用 default_template_fields 或全局标识符里的属性。

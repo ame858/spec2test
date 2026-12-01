@@ -1,0 +1,53 @@
+{
+  "case_id": "synth-rrc-1-defect-D1",
+  "source": "synthetic-defect",
+  "_expected_rule": "R1/R2",
+  "_defect": "synthetic: unknown message SynthGhostMessage plus unknown field synthBogusField",
+  "tp": [
+    {
+      "index": 1,
+      "given": "Synthetic UE in RRC-IDLE on a synthetic satellite cell",
+      "when": "the cell broadcasts SynthSibBlock and the UE has a valid synthetic position",
+      "then": "the UE establishes access via SynthSetupReq",
+      "ok": true
+    }
+  ],
+  "steps": [
+    {
+      "st": "1",
+      "procedure": "The SS transmits a SynthSibBlock on the synthetic cell.",
+      "direction": "S->U",
+      "message": "NR RRC: SynthSibBlock",
+      "tp": "1",
+      "verdict": "-"
+    },
+    {
+      "st": "2",
+      "procedure": "Check: the UE sends the deliberately unknown SynthGhostMessage.",
+      "direction": "U->S",
+      "message": "NR RRC: SynthGhostMessage",
+      "tp": "1",
+      "verdict": "F"
+    }
+  ],
+  "messages": [
+    {
+      "message": "SynthSetupReq",
+      "derivation_path": "synthetic SynthSetupReq template",
+      "ies": [
+        {
+          "name": "synthPrefInfo",
+          "value": "SynthPrefInfo=1",
+          "condition": "",
+          "_known": true
+        },
+        {
+          "name": "synthBogusField",
+          "value": "00",
+          "condition": "",
+          "_known": false
+        }
+      ]
+    }
+  ]
+}

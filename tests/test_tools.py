@@ -1,4 +1,5 @@
 """阶段工具（HTTP / MCP 共用）与运行参数的契约测试。"""
+import pathlib
 import json
 import subprocess
 import sys
@@ -11,6 +12,11 @@ import pytest
 import serve
 import stage_tools
 import run_one
+
+NEEDS_DATA = pytest.mark.skipif(
+    not (pathlib.Path(__file__).resolve().parents[1] / "data" / "symbols").is_dir(),
+    reason="需要本地 data/ 素材（仓库未入库，CI 不提供）",
+)
 
 
 def _post(url, payload):
@@ -55,6 +61,7 @@ def test_unknown_tool(base):
     assert code == 404 and body["error"] == "unknown_tool"
 
 
+@NEEDS_DATA
 def test_prepare_case_tool(base):
     code, body = _post(base + "/api/tools/prepare_case", {"args": {"case": "6.7.1.3"}})
     assert code == 200 and body["ok"]
@@ -68,6 +75,7 @@ def test_list_candidates_unknown_case(base):
     assert code == 400 and "unknown_case" in body["error"]
 
 
+@NEEDS_DATA
 def test_validate_intent_reports_r2(base):
     ir = {"case_id": "6.7.1.3",
           "steps": [{"st": 1, "actor": "SS", "direction": "S->U", "message": "SIB19"}],
@@ -79,6 +87,7 @@ def test_validate_intent_reports_r2(base):
     assert body["data"]["verdict"] == "reject"
 
 
+@NEEDS_DATA
 def test_trace_endpoint_lists_recent_calls(base):
     with urllib.request.urlopen(base + "/api/trace/tools?limit=5", timeout=5) as r:
         rows = json.loads(r.read().decode("utf-8"))["rows"]
@@ -108,14 +117,41 @@ def test_tools_listing_marks_eval_only(base):
         tools = {t["name"]: t for t in json.loads(r.read().decode("utf-8"))["tools"]}
     assert tools["compare_gold"]["eval_only"] is True
     assert tools["prepare_case"]["model"] is False
+    assert tools["prepare_case"]["label"] == "读取用例证据"
+    assert tools["prepare_case"]["category"] == "证据读取"
+    assert tools["prepare_case"]["description"]
 
 
+@NEEDS_DATA
 def test_dry_run_forces_pipeline(base):
     code, body = _post(base + "/api/run", {"case": "6.7.1.3", "dry_run": True,
                                            "options": {"engine": "agent"}})
     assert code == 200 and body["options"]["engine"] == "pipeline"
 
 
+@NEEDS_DATA
+def test_ml_case_uses_ml_domain_catalog(base):
+    code, body = _post(base + "/api/run", {"case": "ml.1", "domain": "ml", "dry_run": True})
+    assert code == 200 and body["job_id"]
+
+
+@NEEDS_DATA
+def test_auto_domain_resolves_rrc_and_ml_cases(base):
+    code, body = _post(base + "/api/run", {"case": "6.7.1.3", "domain": "auto", "dry_run": True})
+    assert code == 200 and body["domain"] == "rrc" and body["case"] == "6.7.1.3"
+
+    code, body = _post(base + "/api/run", {"case": "m1.1", "domain": "auto", "dry_run": True})
+    assert code == 200 and body["domain"] == "ml" and body["case"] == "ml.1"
+
+
+def test_unknown_case_returns_domain_catalog_and_suggestion(base):
+    code, body = _post(base + "/api/run", {"case": "6.7.3.1", "domain": "rrc", "dry_run": True})
+    assert code == 400 and body["error"] == "unknown_case"
+    assert body["domain"] == "rrc" and "6.7.1.3" in body["supported"]
+    assert body["suggestion"] == "6.7.1.3"
+
+
+@NEEDS_DATA
 def test_agent_with_hitl_rejected(base):
     with urllib.request.urlopen(base + "/api/health", timeout=5) as r:
         if not json.loads(r.read().decode("utf-8")).get("credential"):

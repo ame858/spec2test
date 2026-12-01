@@ -38,6 +38,8 @@ if defined NEED_BUILD (
   call npm run build
   if errorlevel 1 (
     echo [warn] 构建失败，界面可能不是最新版本
+  ) else (
+    %PYCMD% ..\scripts\source_fingerprint.py write >nul 2>&1
   )
   popd
 ) else (
@@ -77,7 +79,7 @@ if not exist "webapp\.next\BUILD_ID" (
   set "NEED_BUILD=1"
   goto :eof
 )
-%PYCMD% -c "import os,sys; b=os.path.getmtime('webapp/.next/BUILD_ID'); ds=('app','components','lib','views'); fs=[os.path.join(r,f) for d in ds for r,_,names in os.walk(os.path.join('webapp',d)) for f in names]; sys.exit(1 if fs and max(os.path.getmtime(p) for p in fs)>b else 0)"
+%PYCMD% scripts\source_fingerprint.py check
 if errorlevel 1 set "NEED_BUILD=1"
 goto :eof
 

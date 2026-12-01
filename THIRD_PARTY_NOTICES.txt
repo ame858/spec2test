@@ -1,0 +1,31 @@
+VeriSpec third-party materials and generative AI disclosure
+===========================================================
+
+1. Standards and source data
+----------------------------
+VeriSpec uses ETSI/3GPP specification identifiers and clause references as
+technical inputs. The submission package does not redistribute the original
+standards PDFs. Official URLs, exact versions, and SHA256 checksums are listed
+in specs/SOURCES.txt. Reproduction scripts download from the official ETSI
+site or accept a participant-supplied local file through the SPEC variable.
+
+2. Open-source software
+-----------------------
+The implementation uses third-party open-source packages, including
+pdfplumber, Next.js, React, CopilotKit, Anthropic SDK, Radix UI, Zod,
+Playwright, Vitest, TypeScript, Tailwind CSS, and their transitive
+dependencies. Exact versions are recorded in requirements.txt,
+requirements-dev.txt, webapp/package.json, and webapp/package-lock.json.
+Each package remains subject to its upstream license and notices.
+
+3. Generative AI use
+--------------------
+Generative AI assisted code drafting, debugging suggestions, interface
+prototyping, wording refinement, and structuring of test-case material.
+The participant selected the technical direction, designed deterministic
+rules and experiments, reviewed outputs, calculated reported metrics, and
+accepts responsibility for all submitted code, content, and conclusions.
+AI output is not used as real experiment data, third-party proof, or the final
+deterministic compliance verdict. Runtime model calls record the actual model,
+temperature, and input summary; the deterministic validator does not call a
+model.

@@ -8,6 +8,8 @@ import os
 import re
 import sys
 
+from docx_extract import load_defaults_profile, merge_defaults
+
 MAX_CR = 2500          # 条款正文上限（字符）
 FIELD_HINT = re.compile(r"[A-Za-z]+-[A-Za-z0-9\-]+|\bSIB\d+\b|\bRRC[A-Za-z]+\b")
 
@@ -43,6 +45,10 @@ def main(bench_dir, out_dir):
             "conformance_requirements": trim_cr(case["inputs"]["conformance_requirements"]),
             "pre_test_conditions": case["inputs"]["pre_test_conditions"],
         }
+        # TS 38.508-1 默认值兜底：IR 显式取值优先，缺失项由域默认值补齐（无默认值文件则不加）
+        defaults = load_defaults_profile()
+        if defaults:
+            ctx["ie_defaults"] = merge_defaults(case.get("ie_defaults") or {}, defaults)
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
             json.dump(ctx, f, ensure_ascii=False, indent=2)
         n += 1

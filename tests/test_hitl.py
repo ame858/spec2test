@@ -59,6 +59,7 @@ def test_approval_event_toggles_state():
     assert job["approval"]["status"] == "approved"
 
 
+@NEEDS_DATA
 def test_awaiting_approval_marked_interrupted_on_restart(tmp_path, monkeypatch):
     jobs = tmp_path / "jobs"
     jobs.mkdir()

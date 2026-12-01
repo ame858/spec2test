@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import llm
 import validate
+from docx_extract import apply_message_defaults
 
 SYSTEM = (
     "你是 3GPP RRC 信令内容助手。只输出 JSON，不要解释。"
@@ -197,6 +198,10 @@ def generate_all(ctx, steps, symbols_path, repairs=1, messages=None, profile=Non
                 msgs[idx] = repaired
             calls += 1
             used += 1
+    # TS 38.508-1 默认值兜底：只补符号表已知且 IR 未显式给出的字段
+    defaults = ctx.get("ie_defaults") if isinstance(ctx, dict) else None
+    if defaults:
+        msgs = [apply_message_defaults(m, defaults, table) for m in msgs]
     return {"status": "generated", "candidates": cand, "messages": msgs,
             "calls": calls, "repairs": used}
 

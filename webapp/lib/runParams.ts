@@ -45,6 +45,7 @@ export const REPAIR_CHOICES = [0, 1, 2, 3];
 
 let state: RunOptions = { ...DEFAULT_OPTIONS };
 const listeners = new Set<() => void>();
+let conversationResetBound = false;
 
 function emit() {
   listeners.forEach((fn) => fn());
@@ -55,6 +56,7 @@ export function getRunOptions(): RunOptions {
 }
 
 export function subscribeRunOptions(fn: () => void) {
+  bindConversationToolReset();
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
@@ -79,6 +81,19 @@ export function setRunOptions(patch: Partial<RunOptions>) {
 export function resetRunOptions() {
   state = { ...DEFAULT_OPTIONS };
   emit();
+}
+
+export function resetToolOptions() {
+  if (state.mcpTools === null) return;
+  state = { ...state, mcpTools: null };
+  emit();
+}
+
+function bindConversationToolReset() {
+  if (conversationResetBound || typeof window === "undefined") return;
+  conversationResetBound = true;
+  window.addEventListener("s2t-new-conv", resetToolOptions);
+  window.addEventListener("s2t-load-conv", resetToolOptions);
 }
 
 export function useRunOptions(): RunOptions {

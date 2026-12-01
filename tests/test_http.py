@@ -58,9 +58,18 @@ def test_snapshot_is_served(base):
 
 def test_secrets_and_source_blocked(base):
     assert _code(base + "/data/settings.json") == 404
+    assert _code(base + "/data/runtime-token") == 404
     assert _code(base + "/data/%2e%2e/data/settings.json") == 404
     assert _code(base + "/scripts/serve.py") == 404
     assert _code(base + "/.git/config") == 404
+
+
+def test_runtime_config_requires_internal_token(base):
+    assert _code(base + "/api/internal/runtime-config") == 403
+    with open(serve.RUNTIME_TOKEN, encoding="utf-8") as f:
+        token = f.read().strip()
+    assert token
+    assert _code(base + "/api/internal/runtime-config", headers={"X-VeriSpec-Internal": token}) == 200
 
 
 def test_unknown_case_rejected(base):

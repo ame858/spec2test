@@ -50,12 +50,14 @@ if ($LASTEXITCODE -ne 0) { Write-Host "[fatal] python 不可用"; exit 1 }
 & $Python -c "import pdfplumber;print('[env] pdfplumber',pdfplumber.__version__)"
 if ($LASTEXITCODE -ne 0) { Write-Host "[warn] 未装 pdfplumber：pip install -r requirements.txt" }
 
-# --- 输入 ---
-$Pdf = "_scratch/spec/v19.pdf"
-$Txt = "_scratch/spec/v19.txt"
+# --- 输入：规范原文不随提交包分发，先运行 fetch_specs.ps1；也允许 SPEC 覆盖 ---
+$Pdf = if ($env:SPEC) { $env:SPEC } else { "_scratch/spec/v19.pdf" }
+$Txt = if ($env:SPEC_TXT) { $env:SPEC_TXT } else { "_scratch/spec/v19.txt" }
+$TxtDir = Split-Path -Parent $Txt
+if ($TxtDir) { New-Item -ItemType Directory -Force -Path $TxtDir | Out-Null }
 if (-not (Test-Path $Pdf)) {
   Write-Host "[TODO] 缺少规范 PDF：$Pdf"
-  Write-Host "       curl -A 'Mozilla/5.0' -L -o $Pdf https://www.etsi.org/deliver/etsi_ts/138500_138599/13852301/19.06.00_60/ts_13852301v190600p.pdf"
+  Write-Host "       请先运行 scripts\fetch_specs.ps1，或用 SPEC 指定本地文件。"
   exit 1
 }
 if (-not (Test-Path $Txt)) {

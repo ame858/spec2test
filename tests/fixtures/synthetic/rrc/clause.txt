@@ -1,0 +1,15 @@
+SYNTHETIC FIXTURE — 虚构脱敏条款文本
+=====================================
+
+警告：本文件是 VeriSpec 双域回归使用的合成夹具，全部条款编号、消息名、字段名
+与措辞均为自拟虚构，不对应、也不引自任何真实 3GPP 规范原文，无版权风险。
+
+域对应：本目录对应代码中的 domain_id = "rrc"（工单称谓 nr_ntn / NR NTN RRC）。
+
+条款编号：Synth-6.0.0.1（自拟编号，仅作夹具标识）
+
+1. 当合成终端处于空闲态并选中一个合成卫星小区时，若小区广播
+   SynthSibBlock 且终端具备有效位置信息，终端应通过 SynthSetupReq
+   发起接入过程。
+2. SynthSetupReq 携带 synthPrefInfo 与 synthCapabilityMask 两个字段。
+3. SynthSibBlock 广播 synthCellBarred 与 synthTacList 两个字段。

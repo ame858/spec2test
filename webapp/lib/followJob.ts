@@ -1,6 +1,7 @@
 import { api, pollJob, type Job } from "./api";
 import { setJob } from "./jobStore";
 import type { RunOptions } from "./runParams";
+import type { DomainId } from "./domain";
 
 export type FollowResult = { job: Job; sseOk: boolean; stoppedAtApproval: boolean };
 
@@ -62,9 +63,10 @@ export async function startRun(
   hitl: boolean,
   conversationId?: string,
   dryRun = false,
-  options?: RunOptions
+  options?: RunOptions,
+  domain?: DomainId
 ) {
-  const { job_id } = await api.run(caseId, `运行用例 ${caseId}`, conversationId, hitl, dryRun, options);
+  const { job_id } = await api.run(caseId, `运行用例 ${caseId}`, conversationId, hitl, dryRun, options, domain);
   setJob(job_id, { id: job_id, state: "queued", log: [], case: caseId });
   return job_id;
 }

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spec2test"
+version = "0.1.0"
+description = "3GPP 规范条款 → 可校验测试意图的编译器（VeriSpec 核心）"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pdfplumber==0.11.10",
+    "asn1tools==0.169.0",
+    "PyYAML==6.0.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+spec2test = "tools.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["tools*"]
+
+[tool.setuptools.package-data]
+tools = ["rules/*.json"]

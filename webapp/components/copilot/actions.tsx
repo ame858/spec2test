@@ -1,13 +1,15 @@
 "use client";
 
-import { useCopilotAction, useCopilotReadable } from "@copilotkit/react-core";
+import { useCopilotAction, useCopilotReadable, useFrontendTool } from "@copilotkit/react-core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, type CaseItem } from "@/lib/api";
+import { resolveCaseId, type CatalogCase, type CaseResolution } from "@/lib/caseCatalog";
 import { currentConversationId } from "@/lib/conversation";
 import { followJob, startRun, waitTerminal } from "@/lib/followJob";
 import { getJob, setJob } from "@/lib/jobStore";
-import { getRunOptions } from "@/lib/runParams";
-import { getDomain } from "@/lib/domain";
+import { getRunOptions, useRunOptions } from "@/lib/runParams";
+import type { DomainId } from "@/lib/domain";
+import { isToolEnabled } from "@/lib/toolCatalog";
 
 const DISABLED = JSON.stringify({ error: "tool_disabled" });
 
@@ -27,6 +29,24 @@ function DisabledNote() {
     </div>
   );
 }
+
+function resolutionFailure(input: string, resolution: Exclude<CaseResolution, { status: "resolved" }>, catalog: CatalogCase[]) {
+  if (resolution.status === "ambiguous") {
+    return JSON.stringify({
+      error: "ambiguous_case",
+      case: input,
+      candidates: resolution.candidates,
+      next: "该编号在多个域中存在，请让用户从 candidates 中确认一个",
+    });
+  }
+  return JSON.stringify({
+    error: "unknown_case",
+    case: input,
+    supported: catalog.map(({ case: caseId, domain }) => ({ case: caseId, domain })),
+    suggestion: resolution.suggestion,
+    next: "只能运行 supported 中的用例；有 suggestion 时请先让用户确认",
+  });
+}
 import { AnalysisCard } from "./AnalysisCard";
 import { ApprovalCard } from "./ApprovalCard";
 import { ResultCard, type Stage } from "./ResultCard";
@@ -34,43 +54,91 @@ import { RunCard } from "./RunCard";
 import { LoadingCard } from "./LoadingCard";
 import { SkillCard, type Skill } from "./SkillCard";
 
+type CaseToolResult = {
+  case: string;
+  domain?: DomainId;
+  stages?: Stage[];
+  error?: string | number;
+  suggestion?: CatalogCase | null;
+  candidates?: CatalogCase[];
+};
+
+function CaseLookupNote({ result }: { result: CaseToolResult }) {
+  const choices = result.candidates?.length
+    ? result.candidates
+    : result.suggestion
+      ? [result.suggestion]
+      : [];
+  return (
+    <div className="rounded-md border border-warn/30 bg-warn/5 p-3 text-xs text-ink">
+      <div className="font-medium">未能唯一定位用例 {result.case}</div>
+      <div className="mt-1 text-muted">
+        {choices.length
+          ? `可确认：${choices.map((item) => `${item.case}（${item.domain.toUpperCase()}）`).join("、")}`
+          : "该编号不在当前 RRC / ML 覆盖清单中。"}
+      </div>
+    </div>
+  );
+}
+
 export function CopilotActions() {
-  const [cases, setCases] = useState<CaseItem[]>([]);
+  const [cases, setCases] = useState<CatalogCase[]>([]);
+  const runOptions = useRunOptions();
+  const casesRef = useRef<{ items: CatalogCase[]; loaded: boolean }>({ items: [], loaded: false });
 
   useEffect(() => {
-    api.cases().then(setCases).catch(() => setCases([]));
+    let alive = true;
+    Promise.allSettled([api.cases("rrc"), api.cases("ml")]).then((results) => {
+      if (!alive) return;
+      const merged = results.flatMap((result, index) => {
+        if (result.status !== "fulfilled") return [];
+        const domain: DomainId = index === 0 ? "rrc" : "ml";
+        return result.value.map((item: CaseItem) => ({ case: item.case, title: item.title, domain }));
+      });
+      casesRef.current = { items: merged, loaded: true };
+      setCases(merged);
+    });
+    return () => { alive = false; };
   }, []);
 
-  const casesRef = useRef<CaseItem[]>([]);
-  useEffect(() => {
-    casesRef.current = cases;
-  }, [cases]);
-
-  const caseList = useMemo(() => cases.map((c) => ({ case: c.case, title: c.title })), [cases]);
-  useCopilotReadable({ description: "当前系统支持的 §6.7 用例清单（case=用例号，title=标题）", value: caseList });
+  const caseList = useMemo(() => cases.map((c) => ({ case: c.case, title: c.title, domain: c.domain })), [cases]);
+  useCopilotReadable({ description: "VeriSpec 支持的 RRC 与 ML 两域完整用例清单；根据 case、title 和 domain 自动选择，不要要求用户先选域", value: caseList });
 
   useCopilotAction({
     name: "run_case",
-    description: "运行一个 §6.7 用例并返回判定结果。hitl=true 时会在候选消息处暂停等待人工批准。",
+    description: "自动识别 RRC 或 ML 域并运行用例，返回判定结果。hitl=true 时会在候选消息处暂停等待人工批准。",
     parameters: [
-      { name: "case", type: "string", description: "用例号，如 6.7.1.3", required: true },
+      { name: "case", type: "string", description: "用例号，如 6.7.1.3、ml.1；m1.1 会归一为 ml.1", required: true },
       { name: "hitl", type: "boolean", description: "是否启用人工审批", required: false },
     ],
     handler: async ({ case: caseId, hitl }: { case: string; hitl?: boolean }) => {
-      const known = casesRef.current.find((c) => c.case === caseId);
-      if (casesRef.current.length && !known) return JSON.stringify({ error: "unknown_case", case: caseId });
+      const catalog = casesRef.current;
+      if (!catalog.loaded) {
+        return JSON.stringify({ error: "case_catalog_refreshing", next: "等待两域用例清单加载后重试" });
+      }
+      if (!catalog.items.length) {
+        return JSON.stringify({ error: "case_catalog_unavailable", next: "用例清单读取失败，请稍后重试" });
+      }
+      const resolution = resolveCaseId(caseId, catalog.items);
+      if (resolution.status !== "resolved") return resolutionFailure(caseId, resolution, catalog.items);
+      const canonicalCase = resolution.case;
+      const activeDomain = resolution.domain;
 
       let jobId: string;
       try {
         jobId = await startRun(
-          caseId,
+          canonicalCase,
           Boolean(hitl),
           currentConversationId() ?? undefined,
           false,
-          getRunOptions()
+          getRunOptions(),
+          activeDomain
         );
       } catch (e) {
         const code = e instanceof ApiError ? e.code ?? "" : "";
+        if (code === "unknown_case") {
+          return JSON.stringify({ error: "unknown_case", case: canonicalCase, domain: activeDomain });
+        }
         const message =
           code === "run_in_progress"
             ? "该会话已有任务在运行或等待审批，先处理或取消它"
@@ -79,19 +147,19 @@ export function CopilotActions() {
               : code === "no_credential"
                 ? "当前模型通道未配置可用凭据"
                 : String(e);
-        const errId = `err-${caseId}-${Date.now()}`;
-        setJob(errId, { id: errId, state: "failed", log: [{ t: 0, msg: message }], case: caseId });
+        const errId = `err-${canonicalCase}-${Date.now()}`;
+        setJob(errId, { id: errId, state: "failed", log: [{ t: 0, msg: message }], case: canonicalCase });
         return JSON.stringify({ error: "start_failed", detail: message });
       }
       const ac = new AbortController();
-      const { job, sseOk, stoppedAtApproval } = await followJob(jobId, caseId, ac.signal, true);
+      const { job, sseOk, stoppedAtApproval } = await followJob(jobId, canonicalCase, ac.signal, true);
 
       if (!sseOk) {
         if (hitl) {
           const deadline = Date.now() + 60000;
           while (Date.now() < deadline) {
             const snap = await api.job(jobId);
-            setJob(jobId, { ...snap, id: jobId, case: caseId });
+            setJob(jobId, { ...snap, id: jobId, case: canonicalCase });
             if (snap.state === "awaiting_approval") {
               return JSON.stringify({
                 job_id: jobId,
@@ -106,7 +174,7 @@ export function CopilotActions() {
             await new Promise((r) => setTimeout(r, 1000));
           }
         }
-        const j = await waitTerminal(jobId, caseId, ac.signal);
+        const j = await waitTerminal(jobId, canonicalCase, ac.signal);
         return JSON.stringify(summarize(jobId, j));
       }
       if (stoppedAtApproval) {
@@ -119,23 +187,30 @@ export function CopilotActions() {
       }
       return JSON.stringify(summarize(jobId, job));
     },
-    render: ({ args }) => <RunCard caseId={args.case ?? ""} />,
+    render: ({ args }) => {
+      const resolution = resolveCaseId(args.case ?? "", casesRef.current.items);
+      return <RunCard caseId={resolution.status === "resolved" ? resolution.case : (args.case ?? "")} />;
+    },
   });
 
-  useCopilotAction({
+  useFrontendTool({
     name: "get_case_evidence",
+    available: isToolEnabled(runOptions.mcpTools, "prepare_case") ? "enabled" : "disabled",
     description: "读取某个用例的六阶段证据（不调用模型）。",
     parameters: [{ name: "case", type: "string", description: "用例号", required: true }],
     handler: async ({ case: caseId }: { case: string }) => {
       if (!toolEnabled("prepare_case")) return disabledError("prepare_case");
-      const res = await fetch(`/api/case/${caseId}?domain=${getDomain()}`);
-      if (!res.ok) return JSON.stringify({ case: caseId, stages: [], error: res.status });
+      const resolution = resolveCaseId(caseId, casesRef.current.items);
+      if (resolution.status !== "resolved") return resolutionFailure(caseId, resolution, casesRef.current.items);
+      const canonicalCase = resolution.case;
+      const res = await fetch(`/api/case/${canonicalCase}?domain=${resolution.domain}`);
+      if (!res.ok) return JSON.stringify({ case: canonicalCase, stages: [], error: res.status });
       const body = await res.json();
-      return JSON.stringify({ case: caseId, stages: body.stages ?? [] });
+      return JSON.stringify({ case: canonicalCase, domain: resolution.domain, stages: body.stages ?? [] });
     },
     render: ({ result }) => {
       if (!result) return <LoadingCard title="读取六阶段证据" />;
-      let parsed: { case: string; stages: Stage[] } | null = null;
+      let parsed: CaseToolResult | null = null;
       try {
         parsed = typeof result === "string" ? JSON.parse(result) : (result as typeof parsed);
       } catch {
@@ -143,6 +218,7 @@ export function CopilotActions() {
       }
       if (!parsed || typeof parsed !== "object") return <></>;
       if ((parsed as { error?: string }).error === "tool_disabled") return <DisabledNote />;
+      if (parsed.error) return <CaseLookupNote result={parsed} />;
       const stages = parsed.stages ?? [];
       const byStage = Object.fromEntries(stages.map((s) => [s.stage, s]));
       const score = (byStage.score?.detail ?? {}) as { L1?: number; L3?: number | null };
@@ -173,22 +249,26 @@ export function CopilotActions() {
         />
       );
     },
-  });
+  }, [runOptions.mcpTools]);
 
-  useCopilotAction({
+  useFrontendTool({
     name: "analyze_case",
+    available: isToolEnabled(runOptions.mcpTools, "validate_intent") ? "enabled" : "disabled",
     description: "对某个用例做评测分析，并在对话里展示判定、L1/L3 与违规分布图表。",
     parameters: [{ name: "case", type: "string", description: "用例号", required: true }],
     handler: async ({ case: caseId }: { case: string }) => {
       if (!toolEnabled("validate_intent")) return disabledError("validate_intent");
-      const res = await fetch(`/api/case/${caseId}?domain=${getDomain()}`);
-      if (!res.ok) return JSON.stringify({ error: res.status, case: caseId });
+      const resolution = resolveCaseId(caseId, casesRef.current.items);
+      if (resolution.status !== "resolved") return resolutionFailure(caseId, resolution, casesRef.current.items);
+      const canonicalCase = resolution.case;
+      const res = await fetch(`/api/case/${canonicalCase}?domain=${resolution.domain}`);
+      if (!res.ok) return JSON.stringify({ error: res.status, case: canonicalCase });
       const body = await res.json();
-      return JSON.stringify({ case: caseId, stages: body.stages ?? [] });
+      return JSON.stringify({ case: canonicalCase, domain: resolution.domain, stages: body.stages ?? [] });
     },
     render: ({ result }) => {
       if (!result) return <LoadingCard title="分析评测数据" />;
-      let parsed: { case: string; stages: Stage[] } | null = null;
+      let parsed: CaseToolResult | null = null;
       try {
         parsed = typeof result === "string" ? JSON.parse(result) : (result as typeof parsed);
       } catch {
@@ -196,12 +276,14 @@ export function CopilotActions() {
       }
       if (!parsed || typeof parsed !== "object") return <></>;
       if ((parsed as { error?: string }).error === "tool_disabled") return <DisabledNote />;
+      if (parsed.error) return <CaseLookupNote result={parsed} />;
       return <AnalysisCard caseId={parsed.case} stages={parsed.stages ?? []} />;
     },
-  });
+  }, [runOptions.mcpTools]);
 
-  useCopilotAction({
+  useFrontendTool({
     name: "list_skills",
+    available: isToolEnabled(runOptions.mcpTools, "list_skills") ? "enabled" : "disabled",
     description: "列出可用技能（过程说明）。不确定规则细节时先看这个。",
     parameters: [],
     handler: async () =>
@@ -231,10 +313,11 @@ export function CopilotActions() {
         </div>
       );
     },
-  });
+  }, [runOptions.mcpTools]);
 
-  useCopilotAction({
+  useFrontendTool({
     name: "use_skill",
+    available: isToolEnabled(runOptions.mcpTools, "use_skill") ? "enabled" : "disabled",
     description: "加载指定技能的完整说明。遇到 R1/R2/R3 违规、字段取舍或 SIB19 字段问题时调用。",
     parameters: [
       { name: "name", type: "string", description: "技能名，如 sib19-required-fields", required: true },
@@ -260,7 +343,7 @@ export function CopilotActions() {
       if (!parsed?.body) return <div className="text-xs text-bad">技能不存在</div>;
       return <SkillCard skill={parsed} />;
     },
-  });
+  }, [runOptions.mcpTools]);
 
   useCopilotAction({
     name: "approve_candidates",

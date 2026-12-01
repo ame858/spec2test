@@ -1,0 +1,32 @@
+{
+  "meta": {
+    "source": "synthetic fixture",
+    "domain": "rrc",
+    "note": "全部为虚构脱敏符号，不对应任何真实 3GPP 规范；仅用于确定性回归校验。"
+  },
+  "messages": {
+    "SynthSetupReq": {
+      "kind": "SEQUENCE",
+      "definition": "SynthSetupReq",
+      "fields": [
+        "synthPrefInfo",
+        "synthCapabilityMask"
+      ]
+    },
+    "SynthSibBlock": {
+      "kind": "SEQUENCE",
+      "definition": "SynthSibBlock",
+      "fields": [
+        "synthCellBarred",
+        "synthTacList"
+      ]
+    }
+  },
+  "known_uncovered": [],
+  "global_identifiers": [
+    "synthCommonConst"
+  ],
+  "all_definitions": [],
+  "all_defined_names": [],
+  "manual_review_by_message": {}
+}

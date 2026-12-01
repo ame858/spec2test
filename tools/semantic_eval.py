@@ -1,4 +1,4 @@
-"""R4 受控语义变异集：衡量检出与误报，不调用模型。"""
+"""旧版 R4 单切片评测：保留作历史对照，不覆盖正式 R4–R6 报告。"""
 import copy
 import json
 import os
@@ -13,7 +13,7 @@ import semantic
 
 
 SOURCE = os.path.join(ROOT, "data", "gold_ir", "6.7.1.3.json")
-OUT = os.path.join(ROOT, "results", "semantic", "report.json")
+OUT = os.path.join(ROOT, "results", "semantic", "legacy_r4_report.json")
 
 
 def _load():

@@ -13,6 +13,65 @@ OUT = os.path.join(BASE, "out")
 BASE_OUT = os.path.join(BASE, "out_baseline")
 
 
+# ------------------------------------------------------------ 修复闭环守卫
+# repair_intent 每轮把违规集合压成规范化签名，用于震荡/停滞判定；
+# 这里只放纯函数，不改动下方离线统计的 CLI 行为。
+
+_PATH_MSG = re.compile(r"messages\[([^\]]+)\]")
+_DETAIL_FIELD = re.compile(r"(?:unknown field|field) '([^']+)'")
+_UNKNOWN_MSG = re.compile(r"unknown message:\s*(.+)$")
+
+
+def violation_signature(violations):
+    """(rule, message, field) 规范化集合；同一问题换顺序/换编号不算新问题。"""
+    out = set()
+    for v in violations or []:
+        rule = str(v.get("rule") or "")
+        path = str(v.get("path") or "")
+        detail = str(v.get("detail") or "")
+        m = _PATH_MSG.search(path)
+        msg = m.group(1) if m else ""
+        if not msg:
+            m2 = _UNKNOWN_MSG.search(detail)
+            msg = m2.group(1).strip() if m2 else (path or "?")
+        fm = _DETAIL_FIELD.search(detail)
+        field = fm.group(1) if fm else (path or "?")
+        out.add((rule, msg, field))
+    return frozenset(out)
+
+
+def signature_diff(prev, cur):
+    """逐轮轨迹：新增了哪些问题、消掉了哪些问题。"""
+    prev = prev or frozenset()
+    cur = cur or frozenset()
+    return {"new": [list(x) for x in sorted(cur - prev)],
+            "resolved": [list(x) for x in sorted(prev - cur)]}
+
+
+def abstain_payload(case_id, stop_reason, rounds, violations, initial=0):
+    """结构化弃权报告：前端 HITL 可直接高亮卡点轮次。"""
+    return {
+        "case_id": case_id or "",
+        "stop_reason": stop_reason,
+        "initial_violations": initial,
+        "final_violations": len(violations or []),
+        "rounds": [{"round": r.get("round"), "before": r.get("before"),
+                    "after": r.get("after"), "error_diff": r.get("error_diff") or {}}
+                   for r in rounds or []],
+        "violations": violations or [],
+    }
+
+
+def write_abstain(directory, payload, filename=None):
+    """把弃权报告落盘（默认 data/diag/<case>.abstain.json）。"""
+    os.makedirs(directory, exist_ok=True)
+    name = filename or ("%s.abstain.json" % ((payload or {}).get("case_id") or "case"))
+    path = os.path.join(directory, name)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    return path
+
+
 def ies(messages):
     return sum(len(m.get("ies") or []) for m in (messages or []))
 

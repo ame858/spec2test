@@ -60,12 +60,13 @@ echo "[env] python = $PYTHON"
 "$PYTHON" -c "import pdfplumber;print('[env] pdfplumber',pdfplumber.__version__)" \
   || echo "[warn] 未安装 pdfplumber，坐标层抽取会失败：pip install -r requirements.txt"
 
-# --- 输入 ---
-PDF="_scratch/spec/v19.pdf"; TXT="_scratch/spec/v19.txt"
+# --- 输入：规范原文不随提交包分发，先运行 fetch_specs.sh；也允许 SPEC 覆盖 ---
+PDF="${SPEC:-_scratch/spec/v19.pdf}"
+TXT="${SPEC_TXT:-_scratch/spec/v19.txt}"
+mkdir -p "$(dirname "$TXT")"
 if [ ! -f "$PDF" ]; then
   echo "[TODO] 缺少规范 PDF：$PDF"
-  echo "       curl -A 'Mozilla/5.0' -L -o $PDF \\"
-  echo "         https://www.etsi.org/deliver/etsi_ts/138500_138599/13852301/19.06.00_60/ts_13852301v190600p.pdf"
+  echo "       请先运行 scripts/fetch_specs.sh，或用 SPEC 指定本地文件。"
   exit 1
 fi
 if [ ! -f "$TXT" ]; then

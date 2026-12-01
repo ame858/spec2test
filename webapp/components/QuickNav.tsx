@@ -50,10 +50,11 @@ export function QuickNav() {
   }, []);
 
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const showDomainFilter = ["/data", "/eval", "/case", "/lab"].some((path) => pathname.startsWith(path));
 
   return (
-    <div className="global-floating fixed right-3 top-3 z-40 flex items-center gap-1.5 sm:right-4 sm:gap-2">
-      <DomainSwitch />
+    <div className="global-floating fixed right-[max(.75rem,env(safe-area-inset-right))] top-[max(.75rem,env(safe-area-inset-top))] z-40 flex max-w-[calc(100vw-5.5rem)] items-center gap-1.5 sm:right-[max(1rem,env(safe-area-inset-right))] sm:gap-2">
+      {showDomainFilter && <DomainSwitch />}
       <span
         role="status"
         aria-live="polite"

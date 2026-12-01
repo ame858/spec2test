@@ -1,0 +1,96 @@
+{
+  "case_id": "synth-ml-1",
+  "status": "generated",
+  "reason": "",
+  "tp": [
+    {
+      "index": 1,
+      "given": "SynthMlTestingFunction MOI exists and a trained synthetic model is available",
+      "when": "an authorized MnS consumer creates a SynthMlTestingRequest associated to the synthetic model",
+      "then": "the producer starts the testing, performs inference with the selected testing data, and provides a SynthMlTestingReport indicating success or failure",
+      "ok": true
+    },
+    {
+      "index": 2,
+      "given": "SynthMlTestingFunction MOI exists and a trained synthetic model is available",
+      "when": "the synthetic model testing completes successfully",
+      "then": "the SynthMlTestingReport contains testingRequestRef and synthTestResult",
+      "ok": true
+    }
+  ],
+  "steps": [
+    {
+      "st": 1,
+      "actor": "MnS consumer",
+      "direction": "consumer->producer",
+      "message": "SynthMlTestingRequest",
+      "tp_ref": [1]
+    },
+    {
+      "st": 2,
+      "actor": "MnS producer",
+      "direction": "producer->consumer",
+      "message": "SynthMlTestingReport",
+      "tp_ref": [1, 2]
+    }
+  ],
+  "messages": [
+    {
+      "message": "SynthMlTestingFunction",
+      "derivation_path": "synthetic SynthMlTestingFunction template",
+      "ies": [
+        {
+          "name": "synthModelRef",
+          "value": "SynthModel=1",
+          "condition": "",
+          "_known": true
+        }
+      ],
+      "_stop": "stop"
+    },
+    {
+      "message": "SynthMlTestingRequest",
+      "derivation_path": "synthetic SynthMlTestingRequest template",
+      "ies": [
+        {
+          "name": "synthModelRef",
+          "value": "SynthModel=synthModel1",
+          "condition": "",
+          "_known": true
+        },
+        {
+          "name": "requestStatus",
+          "value": "REQUESTED",
+          "condition": "",
+          "_known": true
+        },
+        {
+          "name": "synthCancelFlag",
+          "value": "false",
+          "condition": "",
+          "_known": true
+        }
+      ],
+      "_stop": "stop"
+    },
+    {
+      "message": "SynthMlTestingReport",
+      "derivation_path": "synthetic SynthMlTestingReport template",
+      "ies": [
+        {
+          "name": "testingRequestRef",
+          "value": "SynthMlTestingRequest-1",
+          "condition": "",
+          "_known": true
+        },
+        {
+          "name": "synthTestResult",
+          "value": "success",
+          "condition": "synthetic model testing completes successfully",
+          "_known": true
+        }
+      ],
+      "_stop": "stop"
+    }
+  ]
+}

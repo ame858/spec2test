@@ -109,9 +109,17 @@ def text(lines):
     return "\n".join(lines).strip()
 
 
-def main(src, outdir):
+def read_lines(src):
+    """按后缀分流：.docx 走原生表格解析，其余（PDF 抽取文本）保持原有路径。"""
+    if str(src).lower().endswith(".docx"):
+        import docx_extract
+        return clean(docx_extract.docx_to_lines(src))
     with open(src, encoding="utf-8", errors="replace") as f:
-        lines = clean(f.read().splitlines())
+        return clean(f.read().splitlines())
+
+
+def main(src, outdir):
+    lines = read_lines(src)
 
     # 只在正文里找：从 "6.7 Non-Terrestrial Network" 之后
     body_start = next(i for i, ln in enumerate(lines) if re.match(r"^6\.7\s+Non-Terrestrial", ln))

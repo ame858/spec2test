@@ -2,6 +2,7 @@
 
 import { CirclePlus, PanelLeft, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { BrandMark } from "@/components/BrandMark";
 import { api, type Conversation } from "@/lib/api";
 import { currentConversationId, newConversation } from "@/lib/conversation";
 
@@ -127,7 +128,7 @@ export function ConversationList({ onCollapse }: { onCollapse?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1 px-3 pb-2 pt-3">
-        <img src="/brand/icon-512.png" alt="" aria-hidden className="mr-1 h-7 w-7 rounded-[7px]" />
+        <BrandMark className="mr-1 h-7 w-7" />
         <span className="truncate text-[15px] font-semibold tracking-tight">VeriSpec</span>
         <div className="ml-auto flex items-center gap-0.5">
           <button

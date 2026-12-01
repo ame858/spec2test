@@ -2,7 +2,7 @@
 
 把 3GPP 规范条款编译成可执行的测试意图（测试步骤 + 具体信令内容），并用**确定性校验器**对生成结果自检、判错。当前在 **TS 38.523-1 §6.7 NR NTN**（非地面网络）的 8 个一致性测试用例上验证。
 
-> 本项目不含规范原文（ADR-0003）。你从 ETSI 下载公开 PDF，用本仓库脚本重放整条流水线——**可复现性是本作品唯一的真实性佐证**。
+> 提交包不复制 ETSI/3GPP 规范原文。`specs/SOURCES.txt` 记录官方来源、版本与 SHA256，`scripts/fetch_specs.*` 可从官方地址下载并校验；也可用 `SPEC` 指定已获合法来源的本地文件。**可复现性是本作品唯一的真实性佐证**。
 
 ## 快速开始
 
@@ -54,25 +54,23 @@ powershell -ExecutionPolicy Bypass -File scripts\repro.ps1 -Live -Force
 
 > ⚠️ **dry-run 的结果是桩数据，不可用于报告分数。** 默认模式只写 `data/_repro/`（out / out_baseline / score / validate），不会触碰真实结果目录 `data/out`、`data/out_baseline`、`data/score`；只有 `--live` 才写真实目录，且目标非空时必须显式 `--force`。
 
-脚本会自检解释器、检查 `_scratch/spec/v19.pdf` 是否存在、按序调用各步，缺件只打印 `[TODO]` 并继续，最后汇总产物目录。
+脚本会自检解释器、读取 `_scratch/spec/v19.pdf`、按序调用各步，缺件会明确提示。首次复现先运行 `scripts/fetch_specs.sh` 或 `scripts\fetch_specs.ps1`；可用 `SPEC` 与 `SPEC_TXT` 环境变量覆盖输入路径。
 
 ## 四步复现（手动）
 
 ```bash
 # 0) 准备（仅一次）：用能 import pdfplumber 的 Python 3.12
 export PYTHON="${PYTHON:-python}"   # 若默认 python 不是 3.12，改为 py -3.12 或官方安装路径
-mkdir -p _scratch/spec && cd _scratch/spec
+mkdir -p _scratch/spec
 
-# 1) 下载规范（公开，ETSI 镜像）
-curl -A "Mozilla/5.0" -L -o v19.pdf \
-  "https://www.etsi.org/deliver/etsi_ts/138500_138599/13852301/19.06.00_60/ts_13852301v190600p.pdf"
-pdftotext -layout v19.pdf v19.txt
-cd ../..
+# 1) 从官方地址下载并校验规范，再生成文本层
+./scripts/fetch_specs.sh
+pdftotext -layout _scratch/spec/v19.pdf _scratch/spec/v19.txt
 
 # 2) 切分用例（文本层）+ 抽取基准（坐标层）
 "$PYTHON" tools/extract_cases.py _scratch/spec/v19.txt data/benchmark/v0
-"$PYTHON" tools/pdf_steps.py     _scratch/spec/v19.pdf  data/ir/steps_pdf
-"$PYTHON" tools/pdf_ie.py        _scratch/spec/v19.pdf  data/ir/ie
+"$PYTHON" tools/pdf_steps.py     _scratch/spec/v19.pdf data/ir/steps_pdf
+"$PYTHON" tools/pdf_ie.py        _scratch/spec/v19.pdf data/ir/ie
 
 # 3) 跑链路（默认 dry-run，不调模型）
 "$PYTHON" tools/build_ir.py  data/benchmark/v0 data/ctx
@@ -100,8 +98,8 @@ cd ../..
 ## 可选步骤：校验器与缺陷注入
 
 ```bash
-# 符号表：需先下载 TS 38.331 到 _scratch/spec331/t38331.pdf
-"$PYTHON" tools/build_symbols.py _scratch/spec331/t38331.pdf data/symbols/rrc_symbols.json
+# 符号表：fetch_specs 已下载并校验 TS 38.331 v19.4.0
+"$PYTHON" tools/build_symbols.py _scratch/spec/t38331.pdf data/symbols/rrc_symbols.json
 
 # 金标 IR（把官方答案组装成 IR），并对它跑校验器——误报必须为 0
 "$PYTHON" tools/gold_ir.py data/ir/steps_pdf data/ir/ie data/gold_ir data/ir/v0

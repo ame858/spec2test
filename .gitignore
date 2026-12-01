@@ -10,6 +10,8 @@ node_modules/
 __pycache__/
 *.pyc
 .venv/
+*.egg-info/
+build/
 
 # 杂项
 .pytest_cache/

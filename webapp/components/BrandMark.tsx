@@ -1,19 +1,23 @@
-export function BrandMark({ className = "" }: { className?: string }) {
+import Image from "next/image";
+import { cn } from "@/lib/cn";
+
+export function BrandMark({ className, priority = false }: { className?: string; priority?: boolean }) {
   return (
-    <svg
-      viewBox="0 0 52 48"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={3.2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <span
+      className={cn(
+        "relative inline-flex shrink-0 overflow-hidden rounded-[0.35rem] bg-white",
+        className
+      )}
       aria-hidden
     >
-      <path d="M2 22 A24 24 0 0 1 26 46" />
-      <path d="M2 30 A16 16 0 0 1 18 46" />
-      <path d="M2 37 A9 9 0 0 1 11 46" />
-      <path d="M28 30 L35 37 L50 15" />
-    </svg>
+      <Image
+        src="/verispec-mark.png"
+        alt=""
+        fill
+        priority={priority}
+        sizes="48px"
+        className="scale-[1.16] object-contain"
+      />
+    </span>
   );
 }

@@ -51,7 +51,7 @@ type SemanticSetReport = {
 
 const loadSemanticSet = () =>
   fetchJson<SemanticSetReport>(
-    "/results/semantic/set_report.json",
+    "/results/semantic/report.json",
     "/results/semantic/set_report.json"
   );
 
@@ -321,8 +321,8 @@ export function EvalView() {
 
   if (loading) {
     return (
-      <div className="h-full overflow-y-auto scroll-thin">
-        <div className="mx-auto max-w-[1100px] px-6 py-6">
+      <div className="h-full min-w-0 overflow-y-auto scroll-thin">
+        <div className="mx-auto min-w-0 max-w-[1100px] px-4 py-6 pt-20 sm:px-6 sm:pt-6">
           <h1 className="text-xl font-semibold tracking-tight">评测总览</h1>
           <div className="mt-6">
             <AsyncState state="loading" title="正在读取评测数据…" />
@@ -334,8 +334,8 @@ export function EvalView() {
 
   if (!rows && !gold && !defects) {
     return (
-      <div className="h-full overflow-y-auto scroll-thin">
-        <div className="mx-auto max-w-[1100px] px-6 py-6">
+      <div className="h-full min-w-0 overflow-y-auto scroll-thin">
+        <div className="mx-auto min-w-0 max-w-[1100px] px-4 py-6 pt-20 sm:px-6 sm:pt-6">
           <h1 className="text-xl font-semibold tracking-tight">评测总览</h1>
           <div className="mt-6">
             <AsyncState
@@ -355,8 +355,8 @@ export function EvalView() {
   }
 
   return (
-    <div className="h-full overflow-y-auto scroll-thin">
-      <div className="mx-auto max-w-[1100px] px-6 py-6">
+    <div className="h-full min-w-0 overflow-y-auto scroll-thin">
+      <div className="mx-auto min-w-0 max-w-[1100px] px-4 py-6 pt-20 sm:px-6 sm:pt-6">
         {/* 标题 */}
         <div className="flex flex-wrap items-end gap-3">
           <div>

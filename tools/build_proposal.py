@@ -254,7 +254,7 @@ def main():
 
     # --- 封面 ---
     cover = {
-        12: "团队名称：Myun（个人参赛）",
+        12: "团队名称：啊么队（个人参赛）",
         13: "参赛编号：AIC-2026-____________",
         14: "作品名称：VeriSpec 可验证的测试意图编译器",
         19: "日期：2026 年 11 月",
@@ -465,8 +465,13 @@ def main():
           widths=[3.4, 3.0, 3.0, 3.0, 2.6], font=Pt(8))
     body_par(doc, "注：第 ②–④ 行为基于公开产品定位的推断，未获厂商证实；除第 ① 行外，本作品不掌握可验证的对照数据。",
              indent=False, size=Pt(9))
-    body_par(doc, "**知识产权如实披露**：本作品暂无专利或软件著作权。16 天全部投入校验器与评测基建，未赶制软著登记；"
-                  "真实性由可复现性担保——脚本、基准构建流程、逐例失败记录公开可跑。")
+    body_par(doc, "**知识产权与第三方材料如实披露**：本作品暂无专利或软件著作权。核心代码、校验规则、评测基建与界面由参赛者完成；"
+                  "Python、React、Next.js、pdfplumber 等开源组件按各自许可证使用。3GPP/ETSI 规范仅作为公开技术依据，提交包不复制规范原文，"
+                  "只提供官方链接、版本号与 SHA256，复现者自行下载。真实性由公开可跑的脚本、基准构建流程与逐例失败记录担保。")
+    body_par(doc, "**生成式人工智能使用说明**：本作品在开发与材料整理过程中使用生成式人工智能辅助代码草拟、调试建议、界面原型优化、"
+                  "文案润色与测试用例结构化整理。核心技术路线、规则设计、实验方案、数据选择、指标计算和最终表述均由参赛者决定并逐项复核；"
+                  "AI 输出不作为真实实验数据、第三方证明或自动判定依据。系统运行时记录实际模型、温度和输入摘要；确定性校验器不调用模型。"
+                  "参赛者对全部生成内容、代码和结论承担责任。")
 
     heading(doc, "四、落地路径与应用前景", 1)
     body_par(doc, "以下为基于规范规模的间接推理，缺乏公开市场数据；涉及“谁在购买、能节省多少”的判断均标 [推断]，"
@@ -539,7 +544,7 @@ def main():
            ["py -3 tools/inject.py data/gold_ir data/defects && py -3 tools/validate.py data/defects ...", "缺陷注入与检出（31/31）"],
            ["py -3 tools/blindset.py", "真实错误集盲测（写 results/blindset/）"],
            ["py -3 tools/blindset_new_rules.py", "R5/R6 事后诊断（原 16/19 口径不变，另列额外覆盖）"],
-           ["py -3 tools/build_semantic_set.py && py -3 tools/semantic_set_eval.py", "三类语义分族评测（写 results/semantic/set_report.json）"],
+           ["py -3 tools/build_semantic_set.py && py -3 tools/semantic_set_eval.py", "三类语义分族评测（写 results/semantic/report.json）"],
            ["bash scripts/verify_clean.sh", "干净克隆自检（页面 + gold + 缺陷 + 盲测快照）"]],
           widths=[10.5, 4.5], font=Pt(8.5))
     heading(doc, "（二）指标口径与证据清单", 2)
@@ -591,7 +596,7 @@ def main():
     # --- 元数据 ---
     doc.core_properties.title = "VeriSpec 可验证的测试意图编译器"
     doc.core_properties.subject = "人工智能+6G 青年创新创业大赛·创新产品赛道·技术方案"
-    doc.core_properties.author = "Myun"
+    doc.core_properties.author = "啊么队"
     doc.save(DOCX)
     print("wrote", DOCX)
 

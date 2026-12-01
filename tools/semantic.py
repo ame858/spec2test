@@ -103,12 +103,21 @@ def _mentions_tp(text, index):
     return bool(re.search(r"(?:case|tp)\s*\(?\s*%d\s*\)?" % index, text or "", re.I))
 
 
+def _profile():
+    """语义画像名来自域配置；域配置不可用时退回空，不中断校验。"""
+    try:
+        import domains
+        return domains.get(None).get("semantic_profile")
+    except Exception:
+        return None
+
+
 def evaluate(ir):
     """返回 (R4 违规, 覆盖证据)。"""
     cs = contracts(ir)
     entries = _field_entries(ir)
     evidence = {
-        "profile": "nr_ntn_cell_barring_v1" if cs else None,
+        "profile": _profile() if cs else None,
         "contracts": len(cs),
         "matched_values": 0,
         "matched_behaviors": 0,

@@ -274,8 +274,8 @@ export function DataView() {
 
   if (!rows && !abstain) {
     return (
-      <div className="h-full overflow-y-auto scroll-thin">
-        <div className="mx-auto max-w-[1100px] px-6 py-6">
+      <div className="h-full min-w-0 overflow-y-auto scroll-thin">
+        <div className="mx-auto min-w-0 max-w-[1100px] px-4 py-6 pt-20 sm:px-6 sm:pt-6">
           <h1 className="text-xl font-semibold tracking-tight">数据面板</h1>
           <Card className="mt-6">
             <Empty
@@ -294,8 +294,8 @@ export function DataView() {
   }
 
   return (
-    <div className="h-full overflow-y-auto scroll-thin">
-      <div className="mx-auto max-w-[1100px] px-6 py-6">
+    <div className="h-full min-w-0 overflow-y-auto scroll-thin">
+      <div className="mx-auto min-w-0 max-w-[1100px] px-4 py-6 pt-20 sm:px-6 sm:pt-6">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <h1 className="text-xl font-semibold tracking-tight">数据面板</h1>

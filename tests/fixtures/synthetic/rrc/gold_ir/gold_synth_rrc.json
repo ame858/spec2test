@@ -1,0 +1,92 @@
+{
+  "case_id": "synth-rrc-1",
+  "source": "synthetic-gold",
+  "tp": [
+    {
+      "index": 1,
+      "given": "Synthetic UE in RRC-IDLE on a synthetic satellite cell",
+      "when": "the UE has no valid synthetic position",
+      "then": "the UE shall not establish an RRC connection",
+      "ok": true
+    },
+    {
+      "index": 2,
+      "given": "Synthetic UE in RRC-IDLE on a synthetic satellite cell",
+      "when": "the cell broadcasts SynthSibBlock and the UE has a valid synthetic position",
+      "then": "the UE establishes access via SynthSetupReq",
+      "ok": true
+    }
+  ],
+  "steps": [
+    {
+      "st": "1",
+      "procedure": "Power on the synthetic UE.",
+      "direction": "none",
+      "message": "",
+      "tp": "-",
+      "verdict": "-"
+    },
+    {
+      "st": "2",
+      "procedure": "Check: does the UE send a SynthSetupReq on the synthetic cell?",
+      "direction": "U->S",
+      "message": "NR RRC: SynthSetupReq",
+      "tp": "1",
+      "verdict": "F"
+    },
+    {
+      "st": "3",
+      "procedure": "The SS transmits a SynthSibBlock on the synthetic cell.",
+      "direction": "S->U",
+      "message": "NR RRC: SynthSibBlock",
+      "tp": "2",
+      "verdict": "-"
+    },
+    {
+      "st": "4",
+      "procedure": "Check: the UE sends a SynthSetupReq after the synthetic position is pre-configured.",
+      "direction": "U->S",
+      "message": "NR RRC: SynthSetupReq",
+      "tp": "2",
+      "verdict": "P"
+    }
+  ],
+  "messages": [
+    {
+      "message": "SynthSetupReq",
+      "derivation_path": "synthetic SynthSetupReq template",
+      "ies": [
+        {
+          "name": "synthPrefInfo",
+          "value": "SynthPrefInfo=1",
+          "condition": "",
+          "_known": true
+        },
+        {
+          "name": "synthCapabilityMask",
+          "value": "01",
+          "condition": "",
+          "_known": true
+        }
+      ]
+    },
+    {
+      "message": "SynthSibBlock",
+      "derivation_path": "synthetic SynthSibBlock template",
+      "ies": [
+        {
+          "name": "synthCellBarred",
+          "value": "false",
+          "condition": "",
+          "_known": true
+        },
+        {
+          "name": "synthTacList",
+          "value": "7A",
+          "condition": "",
+          "_known": true
+        }
+      ]
+    }
+  ]
+}

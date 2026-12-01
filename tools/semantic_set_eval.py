@@ -1,7 +1,7 @@
 """三类规则族的分层评测：按 family 报告检出、误报与证据不足。
 
 只读 data/semantic_set/{dev,holdout}，不修改样本、不调用模型。
-输出 results/semantic/set_report.json。
+正式输出 results/semantic/report.json，并保留 set_report.json 兼容旧前端快照。
 """
 import json
 import os
@@ -16,7 +16,8 @@ import validate
 
 SETS = ("dev", "holdout")
 SYMS = os.path.join(ROOT, "data", "symbols", "rrc_symbols.json")
-OUT = os.path.join(ROOT, "results", "semantic", "set_report.json")
+OUT = os.path.join(ROOT, "results", "semantic", "report.json")
+COMPAT_OUT = os.path.join(ROOT, "results", "semantic", "set_report.json")
 
 FAMILY_RULE = {
     "value_behavior": "R4",
@@ -117,8 +118,9 @@ def main():
             "rows": rows,
         }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as f:
-        json.dump(report, f, ensure_ascii=False, indent=2)
+    for path in (OUT, COMPAT_OUT):
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
 
     for name in SETS:
         print("[%s]" % name)

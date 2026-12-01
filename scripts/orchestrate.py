@@ -57,6 +57,7 @@ class State:
         self.calls = 0
         self.trace = []
         self.candidates = []
+        self.stop_reason = None
 
     def ir(self):
         return {"case_id": self.case, "tp": self.tp,
@@ -109,8 +110,10 @@ def _apply(state, name, data):
     if name == "repair_intent":
         state.messages = (data.get("ir") or {}).get("messages") or state.messages
         state.steps = (data.get("ir") or {}).get("steps") or state.steps
-        return "修复 %d 轮，违规 %s → %s" % (data.get("repairs"), data.get("before"),
-                                             data.get("after"))
+        state.stop_reason = data.get("stop_reason") or state.stop_reason
+        return "修复 %d 轮，违规 %s → %s（%s）" % (data.get("repairs"), data.get("before"),
+                                                   data.get("after"),
+                                                   data.get("stop_reason") or "-")
     if name == "validate_intent":
         return "违规 %d 条" % len(data.get("violations") or [])
     if name == "list_candidates":
@@ -224,6 +227,8 @@ def main():
              {"tool": name, "ms": int((time.time() - t1) * 1000), "result": note})
 
     final = score_state(state)
+    if state.stop_reason:
+        final["stop_reason"] = state.stop_reason
     status = {"pass": "ok", "reject": "rejected",
               "abstained": "skipped", "incomplete": "failed"}[final["verdict"]]
     emit("score", status,
