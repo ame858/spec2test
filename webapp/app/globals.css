@@ -103,6 +103,20 @@ body {
   background: transparent;
 }
 
+/* 输入框/浮层内部：保留滚动能力，但不显示滚动条
+   （copilotkit-v2.css 有 [data-copilotkit] * { scrollbar-width: thin;
+   scrollbar-color: oklch(50% 0 0) }，会在输入框右内缘留一条深灰滑块，
+   且加载顺序在 globals 之后，因此这里必须 !important） */
+.no-scrollbar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 /* 结论色点：绿=通过 红=拒收 灰=弃权（弃权不得用红色） */
 .dot-ok { background: rgb(var(--ok)); }
 .dot-bad { background: rgb(var(--bad)); }

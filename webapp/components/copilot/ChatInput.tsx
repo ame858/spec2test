@@ -338,7 +338,7 @@ export function ChatInput({ inProgress, onSend, onStop, chatReady, menuPlacement
           {view === "settings" ? <button type="button" onClick={() => resetRunOptions()} className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] text-muted hover:bg-surface hover:text-ink"><RotateCcw className="h-3.5 w-3.5" />恢复默认</button> : null}
           <button type="button" aria-label="关闭" onClick={() => closeMenu()} className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink"><X className="h-4 w-4" /></button>
         </header>
-        <div data-testid="run-options-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+        <div data-testid="run-options-scroll" className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {view === "main" ? (
             <>
               <div className="px-4 py-3"><p className="text-xs font-medium text-ink">你现在要完成什么？</p><p className="mt-1 text-[11px] leading-4 text-muted">会保留已输入内容并生成一条可继续编辑的指令。</p></div>
@@ -423,7 +423,7 @@ export function ChatInput({ inProgress, onSend, onStop, chatReady, menuPlacement
           placeholder={wideComposer ? "输入用例号（如 6.7.x）或接着提问…" : "输入用例号或提问…"}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }}
-          className="max-h-36 min-h-6 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] leading-6 text-ink outline-none placeholder:text-muted disabled:opacity-60"
+          className="no-scrollbar max-h-36 min-h-6 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] leading-6 text-ink outline-none placeholder:text-muted disabled:opacity-60"
         />
         <button
           type="button"
