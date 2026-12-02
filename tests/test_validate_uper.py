@@ -17,6 +17,10 @@ SIB19 ::= SEQUENCE {
     t-Service     INTEGER (0..1023),
     ntn-Config    BOOLEAN OPTIONAL
 }
+Nested ::= SEQUENCE {
+    alpha SEQUENCE { value INTEGER (0..9) },
+    beta  SEQUENCE { value INTEGER (0..9) }
+}
 END
 """
 
@@ -59,6 +63,21 @@ def test_r4_ies_coercion():
         {"name": "optional.path.value", "value": ""},
     ])
     assert payload == {"t-Service": 100, "ntn-Config": True}
+
+
+def test_r4_nested_paths_kept_as_dict(codec):
+    ies = [{"name": "alpha.value", "value": "5"},
+           {"name": "beta.value", "value": "7"}]
+    payload = validate_uper.payload_from_ies(ies)
+    assert payload == {"alpha": {"value": 5}, "beta": {"value": 7}}
+    res = validate_uper.check_r4_uper(codec, "Nested", payload)
+    assert res["ok"] is True and res["bytes"] > 0
+
+
+def test_r4_nested_collision_does_not_overwrite():
+    ies = [{"name": "alpha.value", "value": "5"},
+           {"name": "beta.value", "value": "7"}]
+    assert validate_uper.payload_from_ies(ies)["beta"]["value"] == 7
 
 
 def test_r4_wired_into_validate(codec):

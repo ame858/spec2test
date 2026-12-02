@@ -12,9 +12,12 @@ import os
 import re
 import sys
 
-import constraints
-import validate_fsm
-import validate_uper
+try:  # 标准包导入（pip 安装后 from tools import validate）
+    from tools import constraints, validate_fsm, validate_uper
+except ImportError:  # 源码树/脚本直跑（sys.path 已指向 tools/）
+    import constraints
+    import validate_fsm
+    import validate_uper
 
 STOP = {"the", "that", "with", "shall", "should", "from", "into", "this", "ue", "ss",
         "and", "not", "for", "does", "when", "then", "after", "before", "case", "cell"}

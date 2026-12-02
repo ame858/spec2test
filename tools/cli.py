@@ -15,7 +15,12 @@ import os
 import runpy
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+try:  # 包内安装后走这里（from tools import cli）
+    from tools.paths import missing_hint, repo_root
+except ImportError:  # 源码树直跑 tools/cli.py
+    from paths import missing_hint, repo_root
+
+ROOT = repo_root()
 TOOLS = os.path.join(ROOT, "tools")
 SCRIPTS = os.path.join(ROOT, "scripts")
 for path in (TOOLS, SCRIPTS):
@@ -75,6 +80,9 @@ def _score(args):
 def _verify_domains(args):
     """跑 scripts/verify_domains.py，保留它自己的参数面（--fixtures-dir/--data-dir）。"""
     script = os.path.join(SCRIPTS, "verify_domains.py")
+    if not os.path.isfile(script):
+        print(missing_hint("scripts/verify_domains.py"), file=sys.stderr)
+        return 2
     old = sys.argv
     sys.argv = [script] + list(args.passthrough or [])
     try:

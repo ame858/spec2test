@@ -8,8 +8,13 @@
 import functools
 import os
 
+try:  # 包内安装后走这里
+    from tools.paths import repo_root
+except ImportError:  # 源码树直跑
+    from paths import repo_root
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+ROOT = repo_root()
 DOMAINS_DIR = os.path.join(ROOT, "domains")
 
 ALIASES = {

@@ -37,8 +37,41 @@ def coerce_value(value):
     return s
 
 
+TOKEN = re.compile(r"^([^\[\]]+)((?:\[\d+\])*)$")
+
+
+def _set_path(root, path, value):
+    """按点路径写入嵌套结构：ntn-Config.ephemerisInfo -> {"ntn-Config": {...}}。
+
+    3GPP 的 SEQUENCE/CHOICE 在 asn1tools 里必须传嵌套 dict，不能把叶子拍平；
+    [n] 段按列表下标处理，兼容 SEQUENCE OF。
+    """
+    tokens = [t for t in str(path).split(".") if t]
+    cur = root
+    for i, tok in enumerate(tokens):
+        m = TOKEN.match(tok)
+        if not m:
+            continue
+        name, subs = m.group(1), m.group(2)
+        last = i == len(tokens) - 1
+        indexes = [int(x) for x in re.findall(r"\[(\d+)\]", subs)]
+        if indexes:
+            lst = cur.setdefault(name, [])
+            pos = indexes[0]
+            while len(lst) <= pos:
+                lst.append({})
+            if last:
+                lst[pos] = value
+            else:
+                cur = lst[pos]
+        elif last:
+            cur[name] = value
+        else:
+            cur = cur.setdefault(name, {})
+
+
 def payload_from_ies(ies):
-    """[{name, value}] -> {leaf_name: 原生值}；空值/占位值不参与编码。"""
+    """[{name, value}] -> 嵌套 payload；空值/占位值不参与编码。"""
     payload = {}
     for ie in ies or []:
         name = (ie.get("name") or "").strip()
@@ -47,8 +80,7 @@ def payload_from_ies(ies):
         raw = ie.get("value")
         if raw is None or str(raw).strip() == "":
             continue
-        leaf = re.sub(r"\[\d+\]", "", name.rsplit(".", 1)[-1]).strip()
-        payload[leaf] = coerce_value(raw)
+        _set_path(payload, name, coerce_value(raw))
     return payload
 
 
@@ -59,6 +91,14 @@ def _mismatch(sent, got, prefix=""):
             if key not in got:
                 return f"{prefix}{key}: 编码后丢失"
             bad = _mismatch(val, got[key], f"{prefix}{key}.")
+            if bad:
+                return bad
+        return ""
+    if isinstance(sent, list) and isinstance(got, list):
+        if len(sent) != len(got):
+            return f"{prefix or '<root>'}: 列表长度 {len(sent)} -> {len(got)}"
+        for i, (a, b) in enumerate(zip(sent, got)):
+            bad = _mismatch(a, b, f"{prefix}[{i}].")
             if bad:
                 return bad
         return ""

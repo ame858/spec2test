@@ -11,7 +11,12 @@ import json
 import os
 import re
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+try:  # 包内安装后走这里
+    from tools.paths import repo_root
+except ImportError:  # 源码树直跑
+    from paths import repo_root
+
+ROOT = repo_root()
 
 
 def extract_tables_from_docx(docx_path) -> list:
