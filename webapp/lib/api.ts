@@ -181,6 +181,12 @@ const qs = (o: Record<string, string | number | undefined>) => {
 export const api = {
   health: () => call<any>("/api/health"),
   cases: (domain = getDomain()) => call<CaseItem[]>("/api/cases" + qs({ domain })),
+  /** 把自由文本条款编译成用例并直接入队；返回新编号与任务号。 */
+  compileText: (input: { domain: DomainId; title?: string; text: string }) =>
+    call<{ job_id: string; case: string; path: string }>("/api/compile-text", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   getSettings: () => call<Settings>("/api/settings"),
   saveSettings: (s: Partial<Settings> & { api_key?: string }) =>
     call<any>("/api/settings", { method: "POST", body: JSON.stringify(s) }),

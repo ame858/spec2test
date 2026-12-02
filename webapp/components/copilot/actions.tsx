@@ -1,7 +1,7 @@
 "use client";
 
 import { useCopilotAction, useCopilotReadable, useFrontendTool } from "@copilotkit/react-core";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, api, type CaseItem } from "@/lib/api";
 import { resolveCaseId, type CatalogCase, type CaseResolution } from "@/lib/caseCatalog";
 import { currentConversationId } from "@/lib/conversation";
@@ -81,28 +81,40 @@ function CaseLookupNote({ result }: { result: CaseToolResult }) {
   );
 }
 
+function parseToolResult<T>(result: unknown): T | null {
+  if (typeof result === "string") {
+    try {
+      return JSON.parse(result) as T;
+    } catch {
+      return null;
+    }
+  }
+  return (result as T) ?? null;
+}
+
 export function CopilotActions() {
   const [cases, setCases] = useState<CatalogCase[]>([]);
   const runOptions = useRunOptions();
   const casesRef = useRef<{ items: CatalogCase[]; loaded: boolean }>({ items: [], loaded: false });
 
-  useEffect(() => {
-    let alive = true;
-    Promise.allSettled([api.cases("rrc"), api.cases("ml")]).then((results) => {
-      if (!alive) return;
-      const merged = results.flatMap((result, index) => {
-        if (result.status !== "fulfilled") return [];
-        const domain: DomainId = index === 0 ? "rrc" : "ml";
-        return result.value.map((item: CaseItem) => ({ case: item.case, title: item.title, domain }));
-      });
-      casesRef.current = { items: merged, loaded: true };
-      setCases(merged);
+  const loadCases = useCallback(async () => {
+    const results = await Promise.allSettled([api.cases("rrc"), api.cases("ml")]);
+    const merged = results.flatMap((result, index) => {
+      if (result.status !== "fulfilled") return [];
+      const domain: DomainId = index === 0 ? "rrc" : "ml";
+      return result.value.map((item: CaseItem) => ({ case: item.case, title: item.title, domain }));
     });
-    return () => { alive = false; };
+    casesRef.current = { items: merged, loaded: true };
+    setCases(merged);
+    return merged;
   }, []);
 
+  useEffect(() => {
+    void loadCases();
+  }, [loadCases]);
+
   const caseList = useMemo(() => cases.map((c) => ({ case: c.case, title: c.title, domain: c.domain })), [cases]);
-  useCopilotReadable({ description: "VeriSpec 支持的 RRC 与 ML 两域完整用例清单；根据 case、title 和 domain 自动选择，不要要求用户先选域", value: caseList });
+  useCopilotReadable({ description: "VeriSpec 本地预置的 RRC 与 ML 示例用例清单（示例数据，不是能力上限）；除预置编号外，用户粘贴任意 3GPP 条款或自然语言测试需求时，调用 compile_custom_text 编译，不要回答“只能跑清单里的用例”", value: caseList });
 
   useCopilotAction({
     name: "run_case",
@@ -190,6 +202,61 @@ export function CopilotActions() {
     render: ({ args }) => {
       const resolution = resolveCaseId(args.case ?? "", casesRef.current.items);
       return <RunCard caseId={resolution.status === "resolved" ? resolution.case : (args.case ?? "")} />;
+    },
+  });
+
+  useCopilotAction({
+    name: "compile_custom_text",
+    description:
+      "把用户粘贴的任意 3GPP 条款或自定义测试需求编译成用例并立即运行，不限于预置用例清单。"
+      + "用户说“新增/登记/我这段需求/这个条款没人测过”时用它，不要回答只能运行清单里的用例。",
+    parameters: [
+      { name: "text", type: "string", description: "测试条款或自然语言需求原文，至少 10 个字", required: true },
+      { name: "title", type: "string", description: "用例标题，简短概括这段需求", required: true },
+      {
+        name: "domain",
+        type: "string",
+        description: "rrc 或 ml：TS 38.523 的 RRC 条款用 rrc，TS 28.105 的 ML 条款用 ml",
+        required: true,
+      },
+    ],
+    handler: async ({ text, title, domain }: { text: string; title?: string; domain?: string }) => {
+      const target: DomainId = String(domain ?? "").trim().toLowerCase() === "ml" ? "ml" : "rrc";
+      let created: { job_id: string; case: string; path: string };
+      try {
+        created = await api.compileText({
+          domain: target,
+          title: (title ?? "").trim() || "自定义用例",
+          text,
+        });
+      } catch (e) {
+        if (e instanceof ApiError) {
+          return JSON.stringify({
+            error: e.code ?? `http_${e.status}`,
+            next:
+              e.code === "text_too_short"
+                ? "请让用户补充完整的条款原文（至少 10 个字）"
+                : "编译失败，请让用户检查文本内容或稍后重试",
+          });
+        }
+        return JSON.stringify({ error: "compile_failed", detail: String(e) });
+      }
+      // 新编号要进目录：run_case / get_case_evidence 都按目录校验编号。
+      void loadCases();
+      const ac = new AbortController();
+      const { job } = await followJob(created.job_id, created.case, ac.signal, false);
+      return JSON.stringify({
+        ...summarize(created.job_id, job),
+        case: created.case,
+        domain: target,
+        compiled_path: created.path,
+      });
+    },
+    render: ({ status, result }) => {
+      if (status !== "complete") return <LoadingCard title="编译用例并运行" />;
+      const parsed = parseToolResult<{ case?: string; error?: string }>(result);
+      if (!parsed?.case) return <div className="text-xs text-bad">编译失败</div>;
+      return <RunCard caseId={parsed.case} />;
     },
   });
 
@@ -391,8 +458,7 @@ export function CopilotActions() {
   return null;
 }
 
-function summarize(
-  jobId: string,
+function summarize(  jobId: string,
   job: {
     state?: string;
     verdict?: string | null;

@@ -589,7 +589,9 @@ def list_cases(domain="rrc"):
         for n in sorted(os.listdir(bench_dir)):
             if not n.endswith(".json"):
                 continue
-            if d["id"] == "rrc" and not re.match(r"^6\.", n):
+            if d["id"] == "rrc" and not re.match(r"^(6\.|custom-)", n):
+                # 6.x 是规范用例号；custom-* 是 /api/compile-text 编译出的自定义用例，
+                # 同样要进目录，否则编译完只能跑那一次、后续无法再引用或复查。
                 continue
             cid = n[:-5]
             rel = rel_to_root(os.path.join(bench_dir, n), ROOT)
