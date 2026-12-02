@@ -96,18 +96,40 @@ def test_no_api_key_env():
 
 
 def test_revalidate_without_asn_is_fast(base):
-    ir = {"case_id": "revalidate-smoke", "steps": [], "messages": [], "tp": []}
+    ir = {
+        "case_id": "revalidate-smoke",
+        "steps": [{
+            "st": 1, "actor": "SS", "direction": "S->U",
+            "message": "SIB19", "tp_ref": [1],
+        }],
+        "messages": [],
+        "tp": [{"index": 1}],
+    }
     t0 = time.perf_counter()
     code, body = _request(base + "/api/revalidate", {"domain": "rrc", "ir": ir})
     elapsed = time.perf_counter() - t0
     assert code == 200
     assert body["r4"] == "skipped_no_asn"
     assert body["uper_hex"] == []
+    assert body["passed"] is True
+    assert body["violations"] == []
     assert elapsed < 1.0
     # 零 LLM 痕迹：响应里不得出现模型字段
     assert "model" not in body
     assert body["domain"] == "rrc"
-    assert isinstance(body["violations"], list)
+
+
+def test_revalidate_rejects_empty_ir(base):
+    """空 IR 不得假绿：没有任何可校验单元时必须 400，而不是 passed=True。"""
+    code, body = _request(base + "/api/revalidate",
+                          {"domain": "rrc", "ir": {"steps": [], "messages": [], "tp": []}})
+    assert code == 400
+    assert body["error"] == "empty_ir"
+    # 只有空白消息的步骤同样不算可校验内容
+    code, body = _request(base + "/api/revalidate",
+                          {"domain": "rrc", "ir": {"steps": [{"st": 1, "message": "   "}]}})
+    assert code == 400
+    assert body["error"] == "empty_ir"
 
 
 def test_revalidate_invalid_ir_rejected(base):

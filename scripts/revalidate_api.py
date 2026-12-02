@@ -48,6 +48,17 @@ def _resolve_profile(domain):
     return domains.get(key)
 
 
+def _has_checkable_content(ir):
+    """IR 里至少要有 1 个非空步骤消息 / 消息载荷 / TP，否则校验器会零违规假绿。"""
+    for step in ir.get("steps") or []:
+        if isinstance(step, dict) and (step.get("message") or "").strip():
+            return True
+    for mt in ir.get("messages") or []:
+        if isinstance(mt, dict) and (mt.get("message") or "").strip():
+            return True
+    return bool(ir.get("tp"))
+
+
 def _handle_revalidate(handler):
     body = handler._body()
     if not isinstance(body, dict):
@@ -67,6 +78,11 @@ def _handle_revalidate(handler):
         return handler._json({"error": "unknown_domain",
                               "domain": raw_domain,
                               "message": str(exc)[:160]}, 400)
+
+    if not _has_checkable_content(ir):
+        return handler._json({"error": "empty_ir",
+                              "message": "ir must carry at least one non-empty "
+                                         "step message, message payload or TP"}, 400)
 
     sym_path = profile["symbols"]
     if not os.path.exists(sym_path):
