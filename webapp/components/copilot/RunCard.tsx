@@ -21,7 +21,7 @@ export function RunCard({ caseId }: { caseId: string }) {
   );
 
   if (!job) {
-    return <div className="rounded-md border border-line bg-surface p-3 text-sm text-muted">准备运行 {caseId}…</div>;
+    return <div className="rounded-2xl bg-elevated p-4 text-sm text-muted">准备运行 {caseId}…</div>;
   }
 
   const done = job.state === "done" || job.state === "failed";
@@ -65,21 +65,30 @@ export function RunCard({ caseId }: { caseId: string }) {
         ? "bg-bad"
         : "bg-muted";
 
+  const stateLabel =
+    job.state === "queued"
+      ? "排队中"
+      : job.state === "running"
+        ? "运行中"
+        : job.state === "awaiting_approval"
+          ? "等待审批"
+          : job.state === "done"
+            ? "已完成"
+            : job.state === "failed"
+              ? "运行失败"
+              : job.state === "canceled"
+                ? "已取消"
+                : job.state;
+
   return (
-    <div className="rounded-md border border-line bg-surface p-3 text-sm">
+    <div className="rounded-2xl bg-elevated p-4 text-sm">
       <div className="flex items-center justify-between">
         <span className="font-medium">用例 {caseId}</span>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted">
-            {job.state === "queued"
-              ? "排队中"
-              : job.state === "running"
-                ? "运行中"
-                : job.state === "awaiting_approval"
-                  ? "等待审批"
-                  : job.state}
-          </span>
+          <span className="text-xs text-muted">{stateLabel}</span>
           <button
+            type="button"
+            aria-label="查看运行轨迹"
             className="text-xs text-accent-ink disabled:opacity-40"
             disabled={!job.id}
             onClick={() =>
@@ -88,7 +97,7 @@ export function RunCard({ caseId }: { caseId: string }) {
               )
             }
           >
-            trace
+            轨迹
           </button>
         </div>
       </div>
@@ -102,7 +111,7 @@ export function RunCard({ caseId }: { caseId: string }) {
       {paramChips.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
           {paramChips.map((c) => (
-            <span key={c} className="rounded bg-line/60 px-1.5 py-0.5 text-[11px] text-muted">
+            <span key={c} className="rounded-full bg-canvas/70 px-2 py-0.5 text-[11px] text-muted">
               {c}
             </span>
           ))}
@@ -116,7 +125,7 @@ export function RunCard({ caseId }: { caseId: string }) {
         </ul>
       </Disclosure>
       {job.state === "awaiting_approval" && (
-        <div className="mt-2 rounded border border-line bg-canvas p-2">
+        <div className="mt-2 rounded-xl bg-canvas p-2.5">
           <div className="text-xs">
             候选消息：{((job.approval?.candidates ?? []).map((c) => (typeof c === "string" ? c : c.message || c.name || ""))).join(" / ") || "—"}
           </div>
@@ -124,7 +133,7 @@ export function RunCard({ caseId }: { caseId: string }) {
         </div>
       )}
       {done && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-line bg-canvas px-3 py-2 text-xs">
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-canvas px-3 py-2 text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
             {label}

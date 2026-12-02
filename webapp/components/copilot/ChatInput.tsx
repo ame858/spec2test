@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowUp, Check, ChevronLeft, ChevronRight, CircleAlert, Download, Mic, Play, Plus, RotateCcw, Search, Settings2, Square, Wrench, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, Download, Mic, Play, Plus, RotateCcw, Search, Settings2, Wrench, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useAgent, type CopilotChatInputProps } from "@copilotkit/react-core/v2";
 import { api, type SkillItem, type ToolItem } from "@/lib/api";
 import { buildFollowUpSuggestions, type FollowUpSuggestion } from "@/lib/followupSuggestions";
 import { subscribeDomain } from "@/lib/domain";
+import { ComposerIconButton, ComposerSendButton, ComposerShell } from "@/components/GoogleComposer";
 import {
   OPTIONAL_TOOL_IDS,
   TOOL_FALLBACK_META,
@@ -69,8 +70,8 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 function Choice({ active, label, onClick }: { active?: boolean; label: string; onClick?: () => void }) {
   return (
-    <button type="button" aria-pressed={active} onClick={onClick} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
-      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${active ? "border-accent bg-accent text-white" : "border-line bg-canvas"}`}>
+    <button type="button" aria-pressed={active} onClick={onClick} className="flex min-h-9 w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-xs transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
+      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${active ? "bg-accent-solid text-white" : "bg-surface ring-1 ring-inset ring-line"}`}>
         {active ? <Check className="h-3 w-3" /> : null}
       </span>
       <span className="min-w-0 flex-1">{label}</span>
@@ -113,9 +114,9 @@ function ToolGroups({ selection }: { selection: string[] | null }) {
         const count = group.toolIds.filter((toolId) => selected.has(toolId)).length;
         const enabled = count === group.toolIds.length;
         return (
-          <button key={group.id} type="button" aria-pressed={enabled} onClick={() => setRunOptions({ mcpTools: toggleToolGroup(selection, group.id as ToolGroupId) })} className={`min-w-0 rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${enabled ? "border-accent/40 bg-accent/10" : "border-line bg-canvas hover:border-accent/30"}`}>
+          <button key={group.id} type="button" aria-pressed={enabled} onClick={() => setRunOptions({ mcpTools: toggleToolGroup(selection, group.id as ToolGroupId) })} className={`min-w-0 rounded-2xl p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${enabled ? "bg-tonal ring-1 ring-inset ring-accent/20" : "bg-surface hover:bg-surface-hover"}`}>
             <span className="flex items-start gap-2">
-              <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${enabled ? "border-accent bg-accent text-white" : "border-line text-muted"}`}>
+              <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${enabled ? "bg-accent-solid text-white" : "bg-canvas text-muted ring-1 ring-inset ring-line"}`}>
                 {enabled ? <Check className="h-3.5 w-3.5" /> : count ? <span className="h-1.5 w-1.5 rounded-full bg-accent" /> : null}
               </span>
               <span className="min-w-0 flex-1">
@@ -144,6 +145,7 @@ export function ChatInput({ inProgress, onSend, onStop, chatReady, menuPlacement
   const [tools, setTools] = useState<ToolItem[]>([]);
   const [micOn, setMicOn] = useState(false);
   const [micSupported, setMicSupported] = useState(false);
+  const [wideComposer, setWideComposer] = useState(false);
   const [menuLayout, setMenuLayout] = useState<MenuLayout | null>(null);
   const recRef = useRef<{ stop: () => void } | null>(null);
   const opts = useRunOptions();
@@ -155,7 +157,7 @@ export function ChatInput({ inProgress, onSend, onStop, chatReady, menuPlacement
   const selectedTools = useMemo(() => effectiveToolIds(opts.mcpTools), [opts.mcpTools]);
   const selectedSet = useMemo(() => new Set(selectedTools), [selectedTools]);
   const enabledGroups = enabledToolGroupCount(opts.mcpTools);
-  const toolSummary = opts.mcpTools === null ? "工具 · 自动" : `工具 · ${enabledGroups}/${TOOL_GROUPS.length} 组`;
+  const toolSummary = opts.mcpTools === null ? "自动" : `${enabledGroups}/${TOOL_GROUPS.length}`;
   const displayTools = useMemo(() => OPTIONAL_TOOL_IDS.map((name) => {
     const live = tools.find((tool) => tool.name === name);
     const fallback = TOOL_FALLBACK_META[name as OptionalToolId];
@@ -166,6 +168,14 @@ export function ChatInput({ inProgress, onSend, onStop, chatReady, menuPlacement
     const w = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
     setMicSupported(Boolean(w.SpeechRecognition || w.webkitSpeechRecognition));
     return () => recRef.current?.stop();
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 640px)");
+    const sync = () => setWideComposer(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, []);
 
   useEffect(() => {
@@ -321,12 +331,12 @@ export function ChatInput({ inProgress, onSend, onStop, chatReady, menuPlacement
   const menu = open && menuLayout ? createPortal(
     <>
       {menuLayout.mobile ? <button type="button" aria-label="关闭快捷工具" className="fixed inset-0 z-[79] bg-ink/20 backdrop-blur-[2px]" onClick={() => closeMenu()} /> : null}
-      <div ref={menuRef} role="dialog" aria-modal={menuLayout.mobile ? "true" : undefined} aria-label={title} data-testid="run-options-menu" style={menuLayout.mobile ? { maxHeight: menuLayout.maxHeight } : menuStyle} className={`${menuLayout.mobile ? "fixed inset-x-0 bottom-0 z-[80] rounded-t-2xl" : "fixed z-[80] rounded-xl"} flex min-h-0 flex-col overflow-hidden border border-line bg-surface shadow-2xl`}>
-        <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-line px-3">
-          {view !== "main" ? <button type="button" aria-label="返回" onClick={() => setView(view === "advanced" ? "tools" : view === "skills" || view === "tools" ? "settings" : "main")} className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"><ChevronLeft className="h-4 w-4" /></button> : null}
+      <div ref={menuRef} role="dialog" aria-modal={menuLayout.mobile ? "true" : undefined} aria-label={title} data-testid="run-options-menu" style={menuLayout.mobile ? { maxHeight: menuLayout.maxHeight } : menuStyle} className={`${menuLayout.mobile ? "fixed inset-x-0 bottom-0 z-[80] rounded-t-3xl" : "fixed z-[80] rounded-3xl"} flex min-h-0 flex-col overflow-hidden bg-elevated shadow-[0_8px_40px_rgb(0_0_0/0.16)] ring-1 ring-black/[0.06]`}>
+        <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-line/60 px-3">
+          {view !== "main" ? <button type="button" aria-label="返回" onClick={() => setView(view === "advanced" ? "tools" : view === "skills" || view === "tools" ? "settings" : "main")} className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink"><ChevronLeft className="h-4 w-4" /></button> : null}
           <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-semibold text-ink">{title}</h2>{view === "tools" ? <p className="truncate text-[10px] text-muted">当前对话有效 · 新建或切换对话后恢复自动</p> : null}</div>
-          {view === "settings" ? <button type="button" onClick={() => resetRunOptions()} className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] text-muted hover:bg-canvas hover:text-ink"><RotateCcw className="h-3.5 w-3.5" />恢复默认</button> : null}
-          <button type="button" aria-label="关闭" onClick={() => closeMenu()} className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink"><X className="h-4 w-4" /></button>
+          {view === "settings" ? <button type="button" onClick={() => resetRunOptions()} className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] text-muted hover:bg-surface hover:text-ink"><RotateCcw className="h-3.5 w-3.5" />恢复默认</button> : null}
+          <button type="button" aria-label="关闭" onClick={() => closeMenu()} className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface hover:text-ink"><X className="h-4 w-4" /></button>
         </header>
         <div data-testid="run-options-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
           {view === "main" ? (
@@ -356,20 +366,20 @@ export function ChatInput({ inProgress, onSend, onStop, chatReady, menuPlacement
             <>
               <div className="flex flex-wrap items-start justify-between gap-3 px-4 pb-1 pt-4"><div className="max-w-[32rem]"><p className="text-xs font-medium text-ink">按任务选择能力</p><p className="mt-1 text-[11px] leading-4 text-muted">自动配置会开放全部安全只读工具；手动修改后，仅开放明确选中的工具。</p></div><span className={`rounded-full px-2 py-1 text-[10px] ${opts.mcpTools === null ? "bg-ok/10 text-ok-ink" : "bg-accent/10 text-accent-ink"}`}>{opts.mcpTools === null ? "自动配置" : "自定义"}</span></div>
               <ToolGroups selection={opts.mcpTools} />
-              <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
-                <button type="button" onClick={() => setRunOptions({ mcpTools: null })} className="rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-ink hover:border-accent/40">恢复自动配置</button>
-                <button type="button" onClick={() => setRunOptions({ mcpTools: [...OPTIONAL_TOOL_IDS] })} className="rounded-lg px-3 py-2 text-xs text-muted hover:bg-canvas hover:text-ink">全部启用</button>
-                <button type="button" onClick={() => setRunOptions({ mcpTools: [] })} className="rounded-lg px-3 py-2 text-xs text-muted hover:bg-canvas hover:text-ink">全部关闭</button>
-                <button type="button" onClick={() => setView("advanced")} className="ml-auto inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs text-accent-ink hover:bg-accent/10">高级工具<ChevronRight className="h-3.5 w-3.5" /></button>
+              <div className="flex flex-wrap items-center gap-2 border-t border-line/60 px-4 py-3">
+                <button type="button" onClick={() => setRunOptions({ mcpTools: null })} className="rounded-full bg-surface px-3 py-2 text-xs text-ink hover:bg-surface-hover">恢复自动配置</button>
+                <button type="button" onClick={() => setRunOptions({ mcpTools: [...OPTIONAL_TOOL_IDS] })} className="rounded-full px-3 py-2 text-xs text-muted hover:bg-surface hover:text-ink">全部启用</button>
+                <button type="button" onClick={() => setRunOptions({ mcpTools: [] })} className="rounded-full px-3 py-2 text-xs text-muted hover:bg-surface hover:text-ink">全部关闭</button>
+                <button type="button" onClick={() => setView("advanced")} className="ml-auto inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs text-accent-ink hover:bg-tonal">高级工具<ChevronRight className="h-3.5 w-3.5" /></button>
               </div>
             </>
           ) : null}
           {view === "advanced" ? (
             <div className="divide-y divide-line/70">
-              <div className="flex flex-wrap gap-2 px-4 py-3"><button type="button" onClick={() => setRunOptions({ mcpTools: [...OPTIONAL_TOOL_IDS] })} className="rounded-lg border border-line bg-canvas px-3 py-1.5 text-[11px] text-ink">全部启用</button><button type="button" onClick={() => setRunOptions({ mcpTools: [] })} className="rounded-lg px-3 py-1.5 text-[11px] text-muted hover:bg-canvas">全部关闭</button><button type="button" onClick={() => setRunOptions({ mcpTools: null })} className="rounded-lg px-3 py-1.5 text-[11px] text-muted hover:bg-canvas">恢复自动配置</button></div>
+              <div className="flex flex-wrap gap-2 px-4 py-3"><button type="button" onClick={() => setRunOptions({ mcpTools: [...OPTIONAL_TOOL_IDS] })} className="rounded-full bg-surface px-3 py-1.5 text-[11px] text-ink">全部启用</button><button type="button" onClick={() => setRunOptions({ mcpTools: [] })} className="rounded-full px-3 py-1.5 text-[11px] text-muted hover:bg-surface">全部关闭</button><button type="button" onClick={() => setRunOptions({ mcpTools: null })} className="rounded-full px-3 py-1.5 text-[11px] text-muted hover:bg-surface">恢复自动配置</button></div>
               {displayTools.map((tool) => {
                 const active = selectedSet.has(tool.name);
-                return <button key={tool.name} type="button" aria-pressed={active} onClick={() => toggleTool(tool.name)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"><span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border ${active ? "border-accent bg-accent text-white" : "border-line bg-canvas"}`}>{active ? <Check className="h-3.5 w-3.5" /> : null}</span><span className="min-w-0 flex-1"><span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><b className="text-xs font-semibold text-ink">{tool.label}</b><span className="rounded bg-line/60 px-1.5 py-0.5 text-[9px] text-muted">{tool.category}</span></span><span className="mt-1 block text-[11px] leading-4 text-muted">{tool.description}</span><code className="mt-1 block break-all text-[10px] text-accent-ink">{tool.name}</code></span><span className="shrink-0 text-[10px] text-muted">{active ? "已启用" : "已关闭"}</span></button>;
+                return <button key={tool.name} type="button" aria-pressed={active} onClick={() => toggleTool(tool.name)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"><span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${active ? "bg-accent-solid text-white" : "bg-surface ring-1 ring-inset ring-line"}`}>{active ? <Check className="h-3.5 w-3.5" /> : null}</span><span className="min-w-0 flex-1"><span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><b className="text-xs font-semibold text-ink">{tool.label}</b><span className="rounded bg-line/60 px-1.5 py-0.5 text-[9px] text-muted">{tool.category}</span></span><span className="mt-1 block text-[11px] leading-4 text-muted">{tool.description}</span><code className="mt-1 block break-all text-[10px] text-accent-ink">{tool.name}</code></span><span className="shrink-0 text-[10px] text-muted">{active ? "已启用" : "已关闭"}</span></button>;
               })}
             </div>
           ) : null}
@@ -380,33 +390,54 @@ export function ChatInput({ inProgress, onSend, onStop, chatReady, menuPlacement
   const sendDisabled = !text.trim() || chatReady === false;
 
   return (
-    <div ref={boxRef} className="relative mx-auto min-w-0 w-full max-w-[46rem]">
+    <div ref={boxRef} className="relative mx-auto w-full min-w-0 max-w-[var(--chat-max-w)]">
       {menu}
       {suggestions.length && !text.trim() && !inProgress ? (
-        <nav aria-label="建议的下一步" data-testid="followup-suggestions" className="followup-rail mb-2 flex min-w-0 items-center border-l-2 border-accent bg-canvas/95 py-1 pl-2 pr-1 shadow-[0_5px_18px_rgb(0_0_0/0.06)] backdrop-blur">
-          <span className="shrink-0 px-1.5 text-[10px] font-medium text-muted">下一步</span>
-          <div className="scroll-thin flex min-w-0 flex-1 items-center overflow-x-auto">
-            {suggestions.map((suggestion) => (
-              <button key={suggestion.label} type="button" onClick={() => selectSuggestion(suggestion)} className="shrink-0 whitespace-nowrap border-l border-line px-3 py-1.5 text-xs text-ink transition-colors hover:bg-accent/10 hover:text-accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40">
-                {suggestion.label}
-              </button>
-            ))}
-          </div>
+        <nav aria-label="建议的下一步" data-testid="followup-suggestions" className="followup-rail mb-2 flex min-w-0 items-center gap-2 overflow-x-auto px-1 scroll-thin">
+          <span className="shrink-0 text-[11px] text-muted">下一步</span>
+          {suggestions.map((suggestion) => (
+            <button key={suggestion.label} type="button" onClick={() => selectSuggestion(suggestion)} className="shrink-0 whitespace-nowrap rounded-full bg-elevated px-2.5 py-1 text-[11px] text-muted shadow-[0_1px_2px_rgb(0_0_0/0.04)] ring-1 ring-black/[0.03] transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/30">
+              {suggestion.label}
+            </button>
+          ))}
         </nav>
       ) : null}
-      <div className="flex min-h-[112px] min-w-0 flex-col rounded-[16px] border border-line/80 bg-canvas px-3 pb-3 pt-4 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_10px_28px_rgb(0_0_0/0.07)] transition-shadow duration-200 focus-within:border-line focus-within:shadow-[0_2px_6px_rgb(0_0_0/0.06),0_14px_36px_rgb(0_0_0/0.09)] sm:px-4">
-        {chips.length ? <div className="mb-1.5 flex max-h-14 flex-wrap gap-1 overflow-y-auto scroll-thin">{chips.map((chip) => <span key={chip.key} className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-accent/10 py-0.5 pl-2 pr-1 text-[11px] text-accent-ink"><span className="truncate">{chip.label}</span><button type="button" aria-label={`移除 ${chip.label}`} className="shrink-0 rounded-full p-0.5 hover:bg-accent/20" onClick={chip.clear}><X className="h-3 w-3" /></button></span>)}</div> : null}
-        <textarea ref={taRef} rows={1} data-testid="copilot-chat-textarea" value={text} disabled={chatReady === false} placeholder="输入用例号（如 6.7.x），或描述一个场景…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} className="min-h-[56px] max-h-40 min-w-0 w-full flex-1 resize-none bg-transparent px-0 py-0 text-base leading-relaxed outline-none placeholder:text-muted disabled:opacity-60" />
-        <div className="mt-2 grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1.5">
-          <button ref={triggerRef} type="button" aria-label="快捷工具" aria-expanded={open} onClick={() => { if (open) closeMenu(); else { setView("main"); setOpen(true); } }} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-muted transition ${open ? "border-accent/50 bg-accent/10 text-accent-ink" : "border-line hover:border-accent/40 hover:text-accent-ink"}`}><Plus className={`h-4 w-4 transition ${open ? "rotate-45" : ""}`} /></button>
-          <button type="button" aria-label="可选工具" onClick={() => { setView("tools"); setOpen(true); }} className={`min-w-0 justify-self-start truncate rounded-full border px-2.5 py-1.5 text-[11px] ${opts.mcpTools === null ? "border-line text-muted hover:border-accent/40 hover:text-ink" : "border-accent/30 bg-accent/10 text-accent-ink"}`}>{toolSummary}</button>
-          <div className="relative z-10 flex shrink-0 items-center gap-1">
-            {micSupported ? <button type="button" aria-label={micOn ? "停止语音输入" : "语音输入"} aria-pressed={micOn} onClick={toggleMic} className={`flex h-8 w-8 items-center justify-center rounded-full ${micOn ? "bg-bad/10 text-bad" : "text-ink hover:bg-surface"}`}><Mic className="h-4 w-4" /></button> : null}
-            {inProgress ? <button type="button" aria-label="停止" onClick={() => onStop?.()} className="flex h-9 w-9 items-center justify-center rounded-full bg-muted/20 text-ink hover:bg-muted/30"><Square className="h-3.5 w-3.5" /></button> : <button type="button" aria-label="发送" data-testid="chat-send-button" title={chatReady === false ? "正在连接 AI 服务" : text.trim() ? "发送" : "输入内容后发送"} disabled={sendDisabled} onClick={() => void send()} style={{ backgroundColor: sendDisabled ? "#f7f8fa" : "#4d6bfe", borderColor: sendDisabled ? "#d8dae2" : "#4d6bfe", color: sendDisabled ? "#262a33" : "#ffffff", boxShadow: sendDisabled ? "none" : "0 2px 8px rgb(77 107 254 / 0.24)" }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-[background-color,border-color,color,box-shadow,transform] hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6bfe]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:hover:translate-y-0"><ArrowUp data-testid="chat-send-icon" className="h-4 w-4 stroke-[2.25]" /></button>}
-          </div>
+      {chips.length ? (
+        <div className="mb-1.5 flex max-h-14 flex-wrap gap-1 overflow-y-auto px-1 scroll-thin">
+          {chips.map((chip) => (
+            <span key={chip.key} className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-tonal py-0.5 pl-2 pr-1 text-[11px] text-accent-ink">
+              <span className="truncate">{chip.label}</span>
+              <button type="button" aria-label={`移除 ${chip.label}`} className="shrink-0 rounded-full p-0.5 hover:bg-accent/15" onClick={chip.clear}><X className="h-3 w-3" /></button>
+            </span>
+          ))}
         </div>
-      </div>
-      <p className="mt-2 text-center text-[11px] leading-4 text-muted">内容由 AI 生成，请仔细甄别</p>
+      ) : null}
+      <ComposerShell>
+        <ComposerIconButton ref={triggerRef} aria-label="快捷工具" aria-expanded={open} active={open} onClick={() => { if (open) closeMenu(); else { setView("main"); setOpen(true); } }}><Plus className={`h-4 w-4 transition ${open ? "rotate-45" : ""}`} /></ComposerIconButton>
+        <textarea
+          ref={taRef}
+          rows={1}
+          data-testid="copilot-chat-textarea"
+          value={text}
+          disabled={chatReady === false}
+          placeholder={wideComposer ? "输入用例号（如 6.7.x）或接着提问…" : "输入用例号或提问…"}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }}
+          className="max-h-36 min-h-6 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] leading-6 text-ink outline-none placeholder:text-muted disabled:opacity-60"
+        />
+        <button
+          type="button"
+          aria-label="可选工具"
+          title={`可选工具：${opts.mcpTools === null ? "自动配置" : `已选 ${enabledGroups}/${TOOL_GROUPS.length} 组`}`}
+          onClick={() => { setView("tools"); setOpen(true); }}
+          className={`h-8 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11px] transition-colors ${opts.mcpTools === null ? "text-muted hover:bg-surface" : "bg-tonal text-accent-ink"}`}
+        >
+          {toolSummary}
+        </button>
+        {micSupported ? <button type="button" aria-label={micOn ? "停止语音输入" : "语音输入"} aria-pressed={micOn} onClick={toggleMic} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${micOn ? "bg-bad/10 text-bad" : "text-muted hover:bg-surface hover:text-ink"}`}><Mic className="h-4 w-4" /></button> : null}
+        <ComposerSendButton disabled={sendDisabled} running={inProgress} title={chatReady === false ? "正在连接 AI 服务" : text.trim() ? "发送" : "输入内容后发送"} onSend={() => void send()} onStop={onStop} />
+      </ComposerShell>
+      <p className="mt-2 text-center text-[11px] leading-4 text-muted">R1–R5 确定性校验已开启 · 内容由 AI 生成，请结合协议核对。</p>
     </div>
   );
 }

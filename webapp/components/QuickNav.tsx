@@ -59,7 +59,7 @@ export function QuickNav() {
         role="status"
         aria-live="polite"
         title={offline ? "后端未连接" : `${health?.provider ?? "—"} · ${health?.model ?? "—"}`}
-        className="hidden h-9 w-9 items-center justify-center rounded-full border border-line/80 bg-canvas/85 shadow-[0_1px_2px_rgb(0_0_0/0.04)] backdrop-blur sm:inline-flex"
+        className="hidden h-9 w-9 items-center justify-center rounded-full bg-elevated/85 shadow-[0_1px_3px_rgb(0_0_0/0.06)] ring-1 ring-black/[0.03] backdrop-blur sm:inline-flex"
       >
         <span
           className={`h-1.5 w-1.5 rounded-full ${offline ? "bg-bad" : "bg-ok"}`}
@@ -67,7 +67,7 @@ export function QuickNav() {
         />
       </span>
 
-      <nav className="flex h-9 items-center gap-0.5 rounded-full border border-line/80 bg-canvas/85 px-1 shadow-[0_1px_2px_rgb(0_0_0/0.04)] backdrop-blur">
+      <nav aria-label="主导航" className="flex h-9 items-center gap-0.5 rounded-full bg-elevated/85 px-1 shadow-[0_1px_3px_rgb(0_0_0/0.06)] ring-1 ring-black/[0.03] backdrop-blur">
         {NAV.map(({ href, label, Icon }) => (
           <Link
             key={href}
@@ -77,8 +77,8 @@ export function QuickNav() {
             title={label}
             className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
               active(href)
-                ? "bg-accent/10 text-accent-ink"
-                : "text-muted hover:bg-surface hover:text-ink"
+                ? "bg-tonal text-accent-ink"
+                : "text-muted hover:bg-surface-hover hover:text-ink"
             }`}
           >
             <Icon className="h-4 w-4" />

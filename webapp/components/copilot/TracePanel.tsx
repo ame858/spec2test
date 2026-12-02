@@ -69,7 +69,7 @@ export function TracePanel({
 
   return (
     <aside aria-label="运行 trace" className="flex h-full w-full flex-col bg-surface">
-      <div className="flex items-center justify-between border-b border-line px-3 py-2 text-sm">
+      <div className="flex items-center justify-between border-b border-line/60 px-4 py-2.5 text-sm">
         <span>运行 trace · {caseId ?? "—"}</span>
         <button className="text-xs text-muted" onClick={onClose}>
           关闭
@@ -82,7 +82,7 @@ export function TracePanel({
         {tools.length === 0 && <p className="mb-3 text-muted">还没有工具调用记录。</p>}
         <div className="mb-3 space-y-1">
           {tools.map((t, i) => (
-            <div key={i} className="flex items-center gap-2 rounded border border-line/70 px-2 py-1">
+            <div key={i} className="flex items-center gap-2 rounded-full bg-canvas px-2.5 py-1">
               <span className="flex-1 truncate">{TOOL_LABEL[t.tool] ?? t.tool}</span>
               {t.case && <span className="font-mono text-muted">{t.case}</span>}
               <span className="tabular-nums text-muted">{t.ms}ms</span>

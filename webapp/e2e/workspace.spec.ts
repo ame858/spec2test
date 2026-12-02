@@ -13,7 +13,7 @@ const RESPONSIVE_VIEWPORTS = [
 test("工作台渲染浮动控件、对话与输入框", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('[data-testid="copilot-chat-textarea"]:visible')).toBeVisible();
-  await expect(page.locator("p:visible", { hasText: "内容由 AI 生成，请仔细甄别" })).toBeVisible();
+  await expect(page.locator("p:visible", { hasText: "内容由 AI 生成" })).toBeVisible();
   await expect(page.getByRole("button", { name: "展开侧栏" })).toBeVisible();
   await expect(page.getByRole("link", { name: "数据与评测" })).toBeVisible();
   await expect(page.getByTestId("home-brand").getByText("VeriSpec", { exact: true })).toBeVisible();
@@ -372,7 +372,7 @@ for (const viewport of RESPONSIVE_VIEWPORTS) {
 
     await page.goto("/");
     const input = page.getByTestId("copilot-chat-textarea");
-    const nav = page.locator("nav").last();
+    const nav = page.getByRole("navigation", { name: "主导航" });
     await expect(input).toBeVisible();
     await expect(nav).toBeVisible();
     const [inputBox, navBox] = await Promise.all([input.boundingBox(), nav.boundingBox()]);

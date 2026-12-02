@@ -127,7 +127,7 @@ export function ConversationList({ onCollapse }: { onCollapse?: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-1 px-3 pb-2 pt-3">
+      <div className="flex shrink-0 items-center gap-1 px-3 pb-2 pt-3">
         <BrandMark className="mr-1 h-7 w-7" />
         <span className="truncate text-[15px] font-semibold tracking-tight">VeriSpec</span>
         <div className="ml-auto flex items-center gap-0.5">
@@ -135,7 +135,7 @@ export function ConversationList({ onCollapse }: { onCollapse?: () => void }) {
             type="button"
             aria-label="搜索会话"
             onClick={() => setSearching((v) => !v)}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <Search className="h-4 w-4" />
           </button>
@@ -143,7 +143,7 @@ export function ConversationList({ onCollapse }: { onCollapse?: () => void }) {
             type="button"
             aria-label="收起侧栏"
             onClick={onCollapse}
-            className="flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <PanelLeft className="h-4 w-4" />
           </button>
@@ -151,8 +151,8 @@ export function ConversationList({ onCollapse }: { onCollapse?: () => void }) {
       </div>
 
       {searching && (
-        <div className="px-3 pb-2">
-          <div className="flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5">
+        <div className="shrink-0 px-3 pb-2">
+          <div className="flex items-center gap-1.5 rounded-full bg-elevated px-3 py-1.5 ring-1 ring-transparent transition focus-within:ring-[var(--g-border)]">
             <Search className="h-3.5 w-3.5 text-muted" aria-hidden />
             <input
               autoFocus
@@ -171,12 +171,12 @@ export function ConversationList({ onCollapse }: { onCollapse?: () => void }) {
         </div>
       )}
 
-      <div className="px-3 pb-2">
+      <div className="shrink-0 px-3 pb-2">
         <button
           type="button"
           disabled={busy}
           onClick={create}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-line bg-canvas text-sm font-medium text-ink transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-tonal text-sm font-medium text-accent-ink transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-50"
         >
           <CirclePlus className="h-4 w-4" aria-hidden />
           开启新对话
@@ -199,8 +199,8 @@ export function ConversationList({ onCollapse }: { onCollapse?: () => void }) {
                     title={c.title}
                     className={`min-w-0 flex-1 truncate rounded-full px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                       active === c.id
-                        ? "bg-accent/10 font-medium text-accent-ink"
-                        : "text-ink hover:bg-surface"
+                        ? "bg-tonal font-medium text-accent-ink"
+                        : "text-ink hover:bg-canvas"
                     }`}
                   >
                     {c.title || "未命名"}
@@ -209,14 +209,14 @@ export function ConversationList({ onCollapse }: { onCollapse?: () => void }) {
                     type="button"
                     aria-label={`会话操作 ${c.title || c.id}`}
                     onClick={() => setMenuId(menuId === c.id ? null : c.id)}
-                    className={`absolute right-2 flex h-6 w-6 items-center justify-center rounded-full text-muted transition-opacity hover:bg-surface focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                    className={`absolute right-2 flex h-6 w-6 items-center justify-center rounded-full text-muted transition-opacity hover:bg-canvas focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                       menuId === c.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                     }`}
                   >
                     ···
                   </button>
                   {menuId === c.id && (
-                    <div className="absolute right-0 top-8 z-10 w-32 rounded-lg border border-line bg-canvas py-1 shadow-[0_8px_24px_rgb(0_0_0/0.10)]">
+                    <div className="absolute right-0 top-8 z-10 w-32 rounded-2xl bg-elevated py-1 shadow-[0_8px_28px_rgb(0_0_0/0.14)] ring-1 ring-black/[0.04]">
                       <button
                         type="button"
                         onClick={() => togglePin(c)}
@@ -248,19 +248,19 @@ export function ConversationList({ onCollapse }: { onCollapse?: () => void }) {
       </div>
 
       {archivedCount > 0 && (
-        <div className="px-3 pb-2">
+        <div className="shrink-0 px-3 pb-2">
           <button
             type="button"
             onClick={() => setShowArchived((v) => !v)}
-            className="w-full rounded-full px-2 py-1 text-left text-[11px] text-muted transition-colors hover:bg-surface hover:text-ink"
+            className="w-full rounded-full px-2 py-1 text-left text-[11px] text-muted transition-colors hover:bg-canvas hover:text-ink"
           >
             {showArchived ? "隐藏已归档" : `已归档 ${archivedCount}`}
           </button>
         </div>
       )}
 
-      <div className="flex items-center gap-2 border-t border-line/70 px-3 py-2.5">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface text-xs font-medium text-muted">
+      <div className="flex shrink-0 items-center gap-2 px-3 py-2.5">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-canvas text-xs font-medium text-accent-ink">
           本
         </span>
         <div className="min-w-0">

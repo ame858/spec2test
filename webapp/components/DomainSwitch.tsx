@@ -15,7 +15,7 @@ export function DomainSwitch() {
     <div
       role="group"
       aria-label="切换测试域"
-      className="flex h-9 items-center rounded-full border border-line/80 bg-canvas/85 px-1 shadow-[0_1px_2px_rgb(0_0_0/0.04)] backdrop-blur"
+      className="flex h-9 items-center rounded-full bg-elevated/85 px-1 shadow-[0_1px_3px_rgb(0_0_0/0.06)] ring-1 ring-black/[0.03] backdrop-blur"
     >
       {DOMAINS.map((d) => (
         <button
@@ -24,7 +24,7 @@ export function DomainSwitch() {
           onClick={() => setDomain(d.id)}
           aria-pressed={value === d.id}
           className={`h-7 rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:px-3 ${
-            value === d.id ? "bg-accent/10 text-accent-ink" : "text-muted hover:bg-surface hover:text-ink"
+            value === d.id ? "bg-tonal text-accent-ink" : "text-muted hover:bg-surface-hover hover:text-ink"
           }`}
         >
           <span className="sm:hidden">{d.id === "rrc" ? "RRC" : "ML"}</span>

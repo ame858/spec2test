@@ -13,7 +13,7 @@ export function LoadingCard({ title = "读取证据" }: { title?: string }) {
   }, []);
 
   return (
-    <div className="rounded-md border border-line bg-surface p-3 text-sm">
+    <div className="rounded-2xl bg-elevated p-4 text-sm">
       <div className="flex items-center justify-between">
         <span className="font-medium">{title}</span>
         <span className="text-[11px] tabular-nums text-muted">已等待 {sec}s</span>

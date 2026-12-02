@@ -9,15 +9,15 @@ import { cn } from "../lib/cn";
 
 /* ---------------- Button ---------------- */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
   {
     variants: {
       variant: {
-        primary: "bg-accent-solid text-white hover:brightness-110 active:brightness-95",
-        ghost: "border border-line bg-canvas hover:bg-surface active:bg-surface text-ink",
-        subtle: "text-muted hover:bg-surface active:bg-surface hover:text-ink",
-        danger: "border border-bad/40 text-bad-ink hover:bg-bad/10 active:bg-bad/10",
-        icon: "text-muted hover:bg-surface hover:text-ink",
+        primary: "bg-accent-solid text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] hover:bg-[#0842a0] active:bg-[#06318a]",
+        ghost: "bg-surface text-ink hover:bg-surface-hover active:bg-surface-hover",
+        subtle: "text-muted hover:bg-surface-hover active:bg-surface-hover hover:text-ink",
+        danger: "bg-bad/10 text-bad-ink hover:bg-bad/15 active:bg-bad/15",
+        icon: "text-muted hover:bg-surface-hover hover:text-ink",
       },
       size: {
         sm: "h-7 px-2.5",
@@ -43,10 +43,10 @@ Button.displayName = "Button";
 
 /* ---------------- Card ---------------- */
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-lg border border-line bg-canvas", className)} {...props} />;
+  return <div className={cn("rounded-2xl bg-elevated", className)} {...props} />;
 }
 export function CardHead({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center gap-2 border-b border-line px-4 py-2.5", className)} {...props} />;
+  return <div className={cn("flex items-center gap-2 border-b border-line/60 px-4 py-2.5", className)} {...props} />;
 }
 export function CardBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("px-4 py-3", className)} {...props} />;
@@ -55,11 +55,11 @@ export function CardBody({ className, ...props }: React.HTMLAttributes<HTMLDivEl
 /* ---------------- Chip ---------------- */
 type ChipTone = "ok" | "warn" | "bad" | "muted" | "accent";
 const chipTone: Record<ChipTone, string> = {
-  ok: "border-ok/40 text-ok-ink bg-ok/10",
-  warn: "border-warn/40 text-warn-ink bg-warn/10",
-  bad: "border-bad/40 text-bad-ink bg-bad/10",
-  muted: "border-line text-muted bg-surface",
-  accent: "border-accent/40 text-accent-ink bg-accent/10",
+  ok: "text-ok-ink bg-ok/10",
+  warn: "text-warn-ink bg-warn/10",
+  bad: "text-bad-ink bg-bad/10",
+  muted: "text-muted bg-surface",
+  accent: "text-accent-ink bg-tonal",
 };
 export function Chip({
   tone = "muted",
@@ -76,7 +76,7 @@ export function Chip({
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs leading-5",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs leading-5",
         chipTone[tone],
         className
       )}
@@ -98,7 +98,7 @@ export function Th({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
   return (
     <th
       className={cn(
-        "sticky top-0 z-10 border-b border-line bg-surface px-3 py-2 text-left text-xs font-semibold text-muted",
+        "sticky top-0 z-10 border-b border-line/60 bg-surface/95 px-3 py-2 text-left text-xs font-semibold text-muted backdrop-blur",
         className
       )}
       {...props}
@@ -106,7 +106,7 @@ export function Th({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
   );
 }
 export function Td({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("border-b border-line px-3 py-2 align-top", className)} {...props} />;
+  return <td className={cn("border-b border-line/70 px-3 py-2 align-top", className)} {...props} />;
 }
 
 /* ---------------- Field ---------------- */
@@ -135,7 +135,7 @@ export function Field({
 }
 
 export const inputCls =
-  "h-9 w-full rounded-md border border-line bg-canvas px-3 text-sm text-ink outline-none transition-colors placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-surface disabled:opacity-60";
+  "h-10 w-full rounded-xl bg-canvas px-3 text-sm text-ink outline-none ring-1 ring-transparent transition-[box-shadow,background-color] placeholder:text-muted focus:ring-2 focus:ring-accent/30 disabled:cursor-not-allowed disabled:bg-surface disabled:opacity-60";
 
 /* ---------------- Term（术语就地解释） ---------------- */
 export function Term({ term, desc }: { term: string; desc: string }) {
@@ -156,7 +156,7 @@ export function Term({ term, desc }: { term: string; desc: string }) {
       <Tooltip.Portal>
         <Tooltip.Content
           sideOffset={4}
-          className="z-50 max-w-[260px] rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs leading-relaxed text-ink shadow-card"
+          className="z-50 max-w-[260px] rounded-xl bg-canvas px-2.5 py-1.5 text-xs leading-relaxed text-ink shadow-card ring-1 ring-black/[0.04]"
         >
           {desc}
           <Tooltip.Arrow className="fill-[rgb(var(--line))]" />
@@ -183,9 +183,9 @@ export function Modal({
   return (
     <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-line bg-canvas shadow-card focus:outline-none">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-[2px]" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-[28px] bg-canvas shadow-[0_24px_80px_rgb(0_0_0/0.20)] focus:outline-none">
+          <div className="flex items-center justify-between gap-3 px-5 py-3.5">
             <Dialog.Title className="min-w-0 truncate text-sm font-semibold">{title}</Dialog.Title>
             <Dialog.Description className="sr-only">{title}</Dialog.Description>
             <Dialog.Close asChild>
@@ -196,7 +196,7 @@ export function Modal({
           </div>
           <div className="max-h-[70vh] overflow-y-auto scroll-thin px-4 py-4">{children}</div>
           {footer && (
-            <div className="flex justify-end gap-2 border-t border-line px-4 py-3">{footer}</div>
+            <div className="flex justify-end gap-2 px-5 py-3">{footer}</div>
           )}
         </Dialog.Content>
       </Dialog.Portal>
@@ -225,13 +225,13 @@ export function Section({
   const [open, setOpen] = React.useState(defaultOpen);
   const id = React.useId();
   return (
-    <section className={cn("rounded-lg border border-line bg-canvas", className)}>
+    <section className={cn("rounded-2xl bg-elevated", className)}>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
+        className="flex w-full items-center gap-2 rounded-2xl px-4 py-2.5 text-left text-sm font-medium hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
       >
         {icon}
         <span className="min-w-0 truncate">{title}</span>
@@ -243,7 +243,7 @@ export function Section({
           />
         </span>
       </button>
-      <div id={id} hidden={!open} className={cn("border-t border-line", bodyClassName)}>
+      <div id={id} hidden={!open} className={cn("border-t border-line/60", bodyClassName)}>
         {children}
       </div>
     </section>
@@ -262,7 +262,7 @@ export function Empty({
 }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <div className="rounded-full bg-surface p-3 text-muted">{icon ?? <Inbox className="h-5 w-5" />}</div>
+      <div className="rounded-full bg-canvas p-3 text-muted">{icon ?? <Inbox className="h-5 w-5" />}</div>
       <p className="max-w-[420px] text-sm leading-relaxed text-muted">{title}</p>
       {action}
     </div>
@@ -283,7 +283,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastCtx.Provider value={push}>
       {children}
       {msg && (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-md bg-ink px-3 py-2 text-xs text-canvas shadow-card">
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs text-canvas shadow-card">
           {msg}
         </div>
       )}
@@ -314,7 +314,7 @@ export function TopBar({
   right?: React.ReactNode;
 }) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas px-3 sm:gap-3 sm:px-4">
+    <header className="flex h-14 shrink-0 items-center gap-2 bg-elevated/90 px-3 backdrop-blur sm:gap-3 sm:px-4">
       <div className="flex shrink-0 items-baseline gap-2">
         <span className="text-base font-semibold tracking-tight">VeriSpec</span>
         <span className="hidden text-xs text-muted md:inline">NR NTN 测试意图编译器</span>
@@ -326,10 +326,10 @@ export function TopBar({
             onClick={() => onNav(n.key)}
             aria-current={view === n.key ? "page" : undefined}
             className={cn(
-              "shrink-0 rounded-md px-2 py-1.5 text-sm transition-colors sm:px-2.5",
+              "shrink-0 rounded-full px-2.5 py-1.5 text-sm transition-colors sm:px-3",
               view === n.key
-                ? "bg-accent/10 font-medium text-accent-ink"
-                : "text-muted hover:bg-surface hover:text-ink"
+                ? "bg-tonal font-medium text-accent-ink"
+                : "text-muted hover:bg-surface-hover hover:text-ink"
             )}
           >
             {n.label}

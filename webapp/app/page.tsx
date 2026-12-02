@@ -3,7 +3,7 @@
 import { CopilotChat, CopilotChatInput as DefaultCopilotChatInput } from "@copilotkit/react-core/v2";
 import { PanelLeft, SquarePen } from "lucide-react";
 import { useEffect, useState } from "react";
-import { BrandMark } from "@/components/BrandMark";
+import { GoogleHero } from "@/components/GoogleHero";
 import { ConversationList } from "@/components/copilot/ConversationList";
 import { PROMPT_FILL_EVENT, USER_SUBMIT_EVENT, VeriSpecChatInput } from "@/components/copilot/ChatInput";
 import { EditableTitle } from "@/components/copilot/EditableTitle";
@@ -11,85 +11,6 @@ import { currentConversationId, ensureConversation, newConversation } from "@/li
 import { api } from "@/lib/api";
 
 const SIDEBAR_KEY = "verispec-sidebar";
-
-const DISPLAY = '"Archivo Variable", system-ui, sans-serif';
-const MONO = '"JetBrains Mono", ui-monospace, monospace';
-
-function EmptyHero() {
-  const examples = [
-    ["RRC 条款", "6.7.1.3 生成测试步骤"],
-    ["ML 用例", "运行 ml.1 并显示六阶段证据"],
-    ["场景识别", "分析卫星小区被禁止时应验证什么"],
-  ];
-
-  const fillPrompt = (value: string) => {
-    window.dispatchEvent(new CustomEvent(PROMPT_FILL_EVENT, { detail: value }));
-  };
-
-  return (
-    <div
-      className="home-hero pointer-events-none absolute inset-0 z-[5] min-w-0 overflow-hidden bg-canvas px-5 pb-20 pt-20 sm:px-10 sm:pb-8 sm:pt-7"
-      style={{ fontFamily: DISPLAY }}
-    >
-      <div className="mx-auto flex h-full w-full max-w-[68rem] flex-col">
-        <div data-testid="home-brand" className="flex items-center border-b border-ink pb-3 sm:pr-56">
-          <BrandMark className="h-8 w-8" priority />
-          <div className="ml-2.5">
-            <div className="text-sm font-semibold leading-none tracking-[-0.01em]">VeriSpec</div>
-            <div className="mt-1 text-[9px] tracking-[0.12em] text-muted" style={{ fontFamily: MONO }}>
-              CLAUSE-TO-EVIDENCE COMPILER
-            </div>
-          </div>
-          <span className="ml-auto hidden text-[10px] tracking-[0.08em] text-muted sm:block" style={{ fontFamily: MONO }}>
-            EVIDENCE-GRADE OUTPUT · LIVE
-          </span>
-        </div>
-
-        <div className="home-hero-copy mt-7 sm:mt-9">
-          <div className="flex items-center gap-2 text-[10px] text-muted" style={{ fontFamily: MONO }}>
-            <span className="inline-flex h-1.5 w-1.5 rounded-full bg-ok" />
-            RRC + ML · AUTO ROUTING READY
-          </div>
-          <div className="home-hero-title mt-2 whitespace-nowrap text-[48px] font-semibold leading-[0.92] tracking-[-0.055em] sm:text-[88px] lg:text-[96px]">
-            SPEC → INTENT
-          </div>
-          <div className="mt-3 max-w-[40rem] text-[19px] font-medium leading-[1.25] tracking-[-0.02em] sm:text-[24px]">
-            输入条款或场景，得到带判定依据的测试意图
-          </div>
-        </div>
-
-        <div className="home-input-space mt-6 h-[180px] w-full max-w-[46rem]" aria-hidden />
-
-        <div className="home-examples pointer-events-auto mt-3 hidden max-w-[46rem] grid-cols-3 border-y border-line sm:grid">
-          {examples.map(([label, prompt], index) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => fillPrompt(prompt)}
-              className={`group px-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${index > 0 ? "border-l border-line" : ""}`}
-            >
-              <span className="block text-[10px] text-muted" style={{ fontFamily: MONO }}>{label}</span>
-              <span className="mt-1 block truncate text-xs text-ink transition-colors group-hover:text-accent-ink">{prompt}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="home-meta mt-auto grid grid-cols-3 gap-3 border-t border-line pt-3 text-[10px] sm:gap-6 sm:pt-4 sm:text-xs" style={{ fontFamily: MONO }}>
-          {[
-            ["EDITION", "Rel-19 · v19.6.0"],
-            ["SCOPE", "TS 38.523-1 + TS 28.105"],
-            ["VERDICT", "R1 · R2 · R3"],
-          ].map(([k, v]) => (
-            <div key={k}>
-              <div className="text-muted">{k}</div>
-              <div className="mt-1 text-xs text-ink sm:text-sm">{v}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export default function Page() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -239,10 +160,10 @@ export default function Page() {
       <aside
         aria-label="对话"
         aria-hidden={!sidebarOpen}
-        className={`fixed inset-y-0 left-0 z-30 w-[280px] shrink-0 overflow-hidden border-r border-line/70 bg-canvas shadow-xl transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:static lg:z-auto lg:shadow-none lg:transition-[width] ${
+        className={`fixed inset-y-0 left-0 z-30 w-[280px] shrink-0 overflow-hidden bg-surface shadow-xl transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:static lg:z-auto lg:shadow-none lg:transition-[width] ${
           sidebarOpen
             ? "translate-x-0 lg:w-[260px]"
-            : "-translate-x-full lg:w-0 lg:translate-x-0 lg:border-r-0"
+            : "-translate-x-full lg:w-0 lg:translate-x-0"
         }`}
       >
         <div className="h-full w-[280px] lg:w-[260px]">
@@ -253,14 +174,14 @@ export default function Page() {
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="relative min-h-0 flex-1">
           <div className="global-floating pointer-events-none absolute inset-x-3 top-3 z-[60] flex items-center gap-2">
-            <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-line/80 bg-canvas/85 p-1 shadow-[0_1px_2px_rgb(0_0_0/0.04)] backdrop-blur">
+            <div className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-elevated/90 p-1 shadow-[0_1px_3px_rgb(0_0_0/0.06)] ring-1 ring-black/[0.03] backdrop-blur">
               {!sidebarOpen && (
                 <button
                   type="button"
                   aria-label="展开侧栏"
                   aria-expanded={false}
                   onClick={() => setSidebarOpen(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                 >
                   <PanelLeft className="h-4 w-4" />
                 </button>
@@ -269,26 +190,30 @@ export default function Page() {
                 type="button"
                 aria-label="新建对话"
                 onClick={() => void newChat()}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <SquarePen className="h-4 w-4" />
               </button>
             </div>
             {hasMessages && (
-              <div className="pointer-events-auto flex h-10 max-w-[42vw] items-center rounded-full border border-line/80 bg-canvas/85 px-1 shadow-[0_1px_2px_rgb(0_0_0/0.04)] backdrop-blur sm:max-w-none">
+              <div className="pointer-events-auto flex h-10 max-w-[42vw] items-center rounded-full bg-elevated/90 px-1 shadow-[0_1px_3px_rgb(0_0_0/0.06)] ring-1 ring-black/[0.03] backdrop-blur sm:max-w-none">
                 <EditableTitle title={title} onSave={saveTitle} />
               </div>
             )}
           </div>
 
-          {convLoaded && !hasMessages && <EmptyHero />}
+          {convLoaded && !hasMessages && (
+            <GoogleHero
+              onPick={(prompt) => window.dispatchEvent(new CustomEvent(PROMPT_FILL_EVENT, { detail: prompt }))}
+            />
+          )}
           <div className={`chat-sparse h-full ${convLoaded && !hasMessages ? "hero-mode" : ""}`}>
             <CopilotChat
               className="h-full"
               threadId={conversationId ?? undefined}
               welcomeScreen={false}
               labels={{
-                chatInputPlaceholder: "输入 RRC / ML 用例号，或直接描述测试场景…",
+                chatInputPlaceholder: "输入用例号或提问…",
               }}
               input={VeriSpecChatInput as typeof DefaultCopilotChatInput}
             />

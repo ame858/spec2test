@@ -13,6 +13,11 @@ const STATE_LABEL: Record<string, string> = {
   failed: "运行失败",
 };
 
+/**
+ * 全局运行状态：
+ * - 运行中：右上角一枚极轻的悬浮胶囊，不再占据整条底栏；
+ * - 终态：只保留屏幕阅读器可读的状态，把视觉留给消息内的结果卡。
+ */
 export function RunStatusDock() {
   const job = useSyncExternalStore(subscribeJobs, getLatestJob, () => undefined);
   if (!job) return null;
@@ -20,43 +25,55 @@ export function RunStatusDock() {
   const caseId = job.case ?? "—";
   const terminal = job.state === "done" || job.state === "failed";
   const detail = (job.result?.detail ?? {}) as { L1?: number; L3?: number | null };
+  const summary = terminal
+    ? `用例 ${caseId} · ${STATE_LABEL[job.state] ?? job.state} · L1 ${detail.L1 ?? "—"} · L3 ${detail.L3 ?? "—"} · ${job.verdict ?? "未判定"}`
+    : `用例 ${caseId} · ${STATE_LABEL[job.state] ?? job.state}`;
+
+  if (terminal) {
+    return (
+      <div role="status" aria-live="polite" aria-label="全局运行状态" className="sr-only">
+        {summary}
+      </div>
+    );
+  }
 
   return (
-    <div role="status" aria-label="全局运行状态" className="z-30 flex min-h-11 min-w-0 shrink-0 items-center gap-2 border-t border-line bg-canvas/95 px-3 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-2 text-xs backdrop-blur sm:gap-3 sm:px-5">
-      <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent-ink">
-        <Activity className="h-3.5 w-3.5" aria-hidden />
-        {!terminal && <span className="absolute inset-0 animate-ping rounded-full border border-accent/30" />}
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="全局运行状态"
+      className="fixed right-3 top-[4.25rem] z-30 max-w-[min(22rem,calc(100vw-1.5rem))] items-center gap-2 rounded-full bg-elevated py-1.5 pl-2 pr-1.5 text-xs shadow-[0_2px_10px_rgb(0_0_0/0.08)] ring-1 ring-black/[0.04] max-lg:sr-only lg:right-4 lg:top-[3.75rem] lg:flex"
+    >
+      <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-tonal text-accent-ink">
+        <Activity className="h-3 w-3" aria-hidden />
+        <span className="absolute inset-0 animate-ping rounded-full border border-accent/30" />
       </span>
-      <div className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
-        <div className="truncate font-medium text-ink">
-          用例 {caseId} · {STATE_LABEL[job.state] ?? job.state}
-        </div>
-        <div className="mt-0.5 truncate text-muted sm:mt-0">
-          {terminal
-            ? `L1 ${detail.L1 ?? "—"} · L3 ${detail.L3 ?? "—"} · ${job.verdict ?? "未判定"}`
-            : job.log?.at(-1)?.msg ?? "正在准备运行环境"}
-        </div>
-      </div>
+      <span className="min-w-0 flex-1 truncate text-ink">
+        {summary}
+        <span className="ml-1 hidden text-muted sm:inline">{job.log?.at(-1)?.msg ?? "正在准备运行环境"}</span>
+      </span>
       <button
         type="button"
+        aria-label="查看运行轨迹"
+        title="查看运行轨迹"
         onClick={() =>
           window.dispatchEvent(
             new CustomEvent("s2t-trace", { detail: { jobId: job.id ?? "", case: caseId } })
           )
         }
-        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-muted hover:bg-surface hover:text-ink"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
       >
         <ListTree className="h-3.5 w-3.5" aria-hidden />
-        <span className="hidden sm:inline">运行轨迹</span>
       </button>
       {caseId !== "—" && (
         <button
           type="button"
+          aria-label="查看结果"
+          title="查看结果"
           onClick={() => openCasePanel(caseId)}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-accent-ink hover:bg-accent/10"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-accent-ink transition-colors hover:bg-accent/10"
         >
           <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-          <span className="hidden sm:inline">查看结果</span>
         </button>
       )}
     </div>

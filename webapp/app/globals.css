@@ -2,41 +2,72 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------
+   Google Material 3 / Gemini 视觉令牌
+   浅灰白画布 + 纯白悬浮表面 + #0B57D0 Google 蓝 + 大圆角
+   为兼容既有 Tailwind 语义类（bg-canvas / bg-surface / text-ink…），
+   下方同时保留 --canvas 等 RGB 通道变量。
+------------------------------------------------------------------- */
 :root {
-  --canvas: 255 255 255;
-  --surface: 247 248 250;
-  --line: 232 232 236;
-  --ink: 26 26 26;
-  --muted: 107 114 128;
-  --accent: 77 107 254;
-  --accent-ink: 59 85 230;
-  --accent-solid: 59 85 230;
-  --ok: 15 157 88;
-  --ok-ink: 11 122 68;
+  --g-bg: #f8f9fa; /* 柔和浅灰白画布，衬托纯白悬浮输入框 */
+  --g-elevated: #ffffff; /* 输入框与卡片纯白表面 */
+  --g-surface: #f0f4f9; /* Google/Gemini 标志性浅灰蓝表面 */
+  --g-surface-hover: #e9eef6;
+  --g-primary: #0b57d0; /* Google Blue */
+  --g-primary-tonal: #d3e3fd;
+  --g-text: #1f1f1f;
+  --g-text-muted: #5f6368;
+  --g-border: #e1e3e1;
+  --g-pass-bg: #e6f4ea;
+  --g-pass-text: #137333;
+  --g-err-bg: #fce8e6;
+  --g-err-text: #b3261e;
+  --chat-max-w: 760px;
+
+  /* Tailwind 语义色（RGB 通道） */
+  --canvas: 248 249 250;
+  --elevated: 255 255 255;
+  --surface: 240 244 249;
+  --surface-hover: 233 238 246;
+  --line: 225 227 225;
+  --ink: 31 31 31;
+  --muted: 95 99 104;
+  --accent: 66 133 244;
+  --accent-ink: 11 87 208;
+  --accent-solid: 11 87 208;
+  --tonal: 211 227 253;
+  --ok: 19 115 51;
+  --ok-ink: 19 115 51;
   --warn: 180 83 9;
   --warn-ink: 180 83 9;
-  --bad: 217 48 37;
-  --bad-ink: 197 34 31;
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
+  --bad: 179 38 30;
+  --bad-ink: 179 38 30;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-2xl: 28px;
 }
 
+/* Material 3 深色兜底（Google 深色中性 + 浅蓝主色） */
 .dark {
-  --canvas: 15 17 21;
-  --surface: 21 24 30;
-  --line: 37 42 51;
-  --ink: 230 232 235;
-  --muted: 154 163 173;
-  --accent: 122 145 255;
-  --accent-ink: 143 164 255;
-  --accent-solid: 74 103 240;
-  --ok: 52 211 153;
-  --ok-ink: 52 211 153;
-  --warn: 251 191 36;
-  --warn-ink: 251 191 36;
-  --bad: 248 113 113;
-  --bad-ink: 248 113 113;
+  --canvas: 19 19 20;
+  --elevated: 30 31 32;
+  --surface: 24 25 26;
+  --surface-hover: 40 42 44;
+  --line: 60 64 67;
+  --ink: 227 227 227;
+  --muted: 196 199 197;
+  --accent: 168 199 250;
+  --accent-ink: 168 199 250;
+  --accent-solid: 11 87 208;
+  --tonal: 40 66 99;
+  --ok: 129 201 149;
+  --ok-ink: 129 201 149;
+  --warn: 253 214 99;
+  --warn-ink: 253 214 99;
+  --bad: 242 184 181;
+  --bad-ink: 242 184 181;
 }
 
 html,
@@ -50,7 +81,7 @@ body {
 body {
   background: rgb(var(--canvas));
   color: rgb(var(--ink));
-  font-family: "Inter Variable", system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-family: "Google Sans", "Google Sans Text", "Inter Variable", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
@@ -98,13 +129,13 @@ body {
   }
 }
 
-/* 顶栏导航与卡片交互的细微过渡 */
+/* 交互的细微过渡 */
 a,
 button {
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease;
 }
 
-/* 对话区：单栏居中、留白优先（chatbot.app 风格） */
+/* 对话区：单栏居中、大留白（Gemini 风格） */
 .chat-sparse .copilotKitChat {
   background: transparent;
   position: relative;
@@ -117,21 +148,42 @@ button {
 .chat-sparse .copilotKitHeader {
   display: none;
 }
-.chat-sparse .copilotKitMessagesContainer {
-  max-width: 46rem;
-  width: 100%;
-  margin: 0 auto;
-  padding: 4.5rem 1rem 1rem;
-}
 .chat-sparse [data-testid="copilot-scroll-content"] {
   padding-top: 4.5rem;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
 }
+/* CopilotKit v2 自带 max-w-3xl；这里统一为 760px，并把左右内边距锁到 24px，
+   保证正文起点、结果卡与底部胶囊输入框严格对齐 */
+.chat-sparse div:has(> [data-testid="copilot-scroll-content"]) {
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+.chat-sparse [data-testid="copilot-message-list"] {
+  max-width: var(--chat-max-w);
+  width: 100%;
+  margin-inline: auto;
+}
+/* CopilotKit v2 会给滚动容器内联 scrollbar-gutter: stable both-edges；
+   它会按滚动条宽度把窄屏内容整体缩进，导致正文与输入框错位。 */
+.chat-sparse [data-testid="copilot-chat"] div[style*="scrollbar-gutter"] {
+  scrollbar-gutter: auto !important;
+}
+/* 对话主滚动区不显示右侧常驻滚动条，滚轮/触控板仍可正常滚动 */
+.chat-sparse [data-testid="copilot-chat"] div[style*="overflow: auto"],
+.chat-sparse div:has(> div > [data-testid="copilot-scroll-content"]) {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+.chat-sparse [data-testid="copilot-chat"] div[style*="overflow: auto"]::-webkit-scrollbar,
+.chat-sparse div:has(> div > [data-testid="copilot-scroll-content"])::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 .chat-sparse div:has(> div > [data-testid="copilot-scroll-content"]) {
   overflow-x: clip !important;
-  scrollbar-gutter: stable both-edges;
 }
 .chat-sparse .copilotKitMessages {
   background: transparent;
@@ -156,7 +208,13 @@ button {
 .chat-sparse [data-testid="copilot-user-message"] > [class~="cpk:prose"] {
   width: fit-content;
   min-width: 3.5rem;
-  max-width: min(78%, 38rem);
+  max-width: min(80%, 34rem);
+  padding: 0.625rem 1.125rem;
+  border-radius: 1.5rem;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+  font-size: 1rem;
+  line-height: 1.6;
   overflow-wrap: anywhere;
   word-break: normal;
 }
@@ -175,31 +233,33 @@ button {
 }
 .chat-sparse .copilotKitAssistantMessage {
   position: relative;
-  max-width: min(90%, 42rem);
-  min-height: 2.25rem;
-  padding-left: 2.75rem;
+  width: 100%;
+  max-width: 100%;
+  min-height: 1.75rem;
+  padding-left: 0;
   color: rgb(var(--ink));
 }
-.chat-sparse .copilotKitAssistantMessage::before {
-  position: absolute;
-  top: 0.25rem;
-  left: 0;
-  width: 1.8rem;
-  height: 1.8rem;
-  border: 1px solid rgb(var(--line));
-  border-radius: 0.5rem;
-  background: white url("/verispec-mark.png") center / 135% no-repeat;
-  content: "";
+/* Gemini 式正文：16px 深墨色、1.75 行高，段距紧凑，不靠头像缩进 */
+.chat-sparse .copilotKitAssistantMessage [class~="cpk:prose"] {
+  max-width: 100%;
+  color: rgb(var(--ink));
+  font-size: 1rem;
+  line-height: 1.75;
+  letter-spacing: 0.01em;
 }
-.chat-sparse .copilotKitInputContainer {
-  max-width: 46rem;
-  width: 100%;
-  margin: 0 auto;
-  padding: 0 1rem 1.25rem;
+.chat-sparse .copilotKitAssistantMessage [class~="cpk:prose"] p {
+  margin: 0.5rem 0;
+}
+.chat-sparse .copilotKitAssistantMessage [class~="cpk:prose"] li {
+  margin: 0.35rem 0;
+}
+.chat-sparse .copilotKitAssistantMessage [class~="cpk:prose"] strong {
+  color: #111111;
+  font-weight: 600;
 }
 .chat-sparse [data-testid="copilot-input-overlay"] > * {
   pointer-events: auto;
-  width: min(46rem, calc(100% - 2rem));
+  width: min(var(--chat-max-w), calc(100% - 3rem));
   margin-inline: auto;
 }
 .chat-sparse [data-testid="copilot-input-overlay"] {
@@ -211,18 +271,18 @@ button {
 .chat-sparse.hero-mode .copilotKitChatBody > div:has(textarea) {
   position: absolute;
   z-index: 20;
-  top: clamp(17rem, 43dvh, 19.5rem);
+  top: clamp(17rem, 38dvh, 18rem);
   left: 50%;
   display: block;
-  width: min(46rem, calc(100% - 2rem));
+  width: min(var(--chat-max-w), calc(100% - 3rem));
   transform: translateX(-50%);
 }
 .chat-sparse.hero-mode [data-testid="copilot-input-overlay"] {
-  top: clamp(17rem, 43dvh, 19.5rem);
+  top: clamp(17rem, 38dvh, 18rem);
   right: auto;
   bottom: auto;
   left: 50%;
-  width: min(46rem, calc(100% - 2rem));
+  width: min(var(--chat-max-w), calc(100% - 3rem));
   transform: translateX(-50%);
   pointer-events: auto;
 }
@@ -230,8 +290,10 @@ button {
   width: 100%;
 }
 .chat-sparse .copilotKitInput {
-  border-radius: 0.9rem;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.07);
+  border-radius: 9999px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 @keyframes s2t-progress {
@@ -249,7 +311,7 @@ button {
 }
 
 ::selection {
-  background: rgb(var(--accent) / 0.28);
+  background: rgb(var(--accent) / 0.24);
 }
 
 html {
@@ -286,6 +348,18 @@ html {
   font-size: 11px;
 }
 
+/* 首页 Hero：留白、居中、柔表面（Gemini 空态） */
+.home-hero {
+  background: rgb(var(--canvas));
+}
+.home-input-space {
+  height: 12rem;
+  margin-top: 0.5rem;
+}
+.home-examples button {
+  min-height: 0;
+}
+
 /* 抽屉打开时，页面上的浮动控件退场，避免遮挡浮层 */
 .global-floating {
   transition: opacity 150ms ease, transform 150ms ease;
@@ -297,18 +371,13 @@ body[data-drawer="open"] .global-floating {
 }
 
 @media (max-width: 639px) {
-  .chat-sparse .copilotKitMessagesContainer,
-  .chat-sparse .copilotKitInputContainer {
-    padding-inline: 0.75rem;
-  }
   .chat-sparse.hero-mode .copilotKitChatBody > div:has(textarea),
   .chat-sparse.hero-mode [data-testid="copilot-input-overlay"] {
-    top: clamp(15.75rem, 42dvh, 17.25rem);
-    width: calc(100% - 1.5rem);
+    top: clamp(14rem, 34dvh, 15rem);
+    width: calc(100% - 3rem);
   }
-  .home-hero {
-    padding-inline: 1.25rem;
-    padding-top: 4.75rem;
+  .home-input-space {
+    height: 12rem;
   }
   .home-meta {
     grid-template-columns: 1fr 1fr;
@@ -319,10 +388,6 @@ body[data-drawer="open"] .global-floating {
 }
 
 @media (max-height: 719px) {
-  .home-hero {
-    padding-top: 4rem;
-    padding-bottom: 0.75rem;
-  }
   .home-hero-copy {
     margin-top: 1rem;
   }
@@ -330,8 +395,8 @@ body[data-drawer="open"] .global-floating {
     font-size: clamp(2.5rem, 11vw, 4rem);
   }
   .home-input-space {
-    height: 8.75rem;
-    margin-top: 0.75rem;
+    height: 9.5rem;
+    margin-top: 0.5rem;
   }
   .home-examples,
   .home-meta {
@@ -339,7 +404,7 @@ body[data-drawer="open"] .global-floating {
   }
   .chat-sparse.hero-mode .copilotKitChatBody > div:has(textarea),
   .chat-sparse.hero-mode [data-testid="copilot-input-overlay"] {
-    top: clamp(14rem, 40dvh, 16rem);
+    top: clamp(13.25rem, 33dvh, 14.5rem);
   }
 }
 

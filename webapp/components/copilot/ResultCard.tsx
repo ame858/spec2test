@@ -22,10 +22,10 @@ export function ResultCard({
   L3?: number | null;
 }) {
   const tone =
-    verdict === "pass" ? "border-ok/40" : verdict === "reject" ? "border-bad/40" : "border-line";
+    verdict === "pass" ? "ring-ok/20" : verdict === "reject" ? "ring-bad/20" : "ring-transparent";
 
   return (
-    <div className={`rounded-md border ${tone} bg-surface p-3 text-sm`}>
+    <div className={`rounded-2xl bg-elevated p-4 text-sm ring-1 ring-inset ${tone}`}>
       <div className="flex items-center justify-between">
         <span className="font-medium">用例 {caseId}</span>
         <span className="text-xs text-muted">
@@ -50,7 +50,7 @@ export function ResultCard({
       <button
         type="button"
         onClick={() => openCasePanel(caseId)}
-        className="mt-3 flex w-full items-center justify-between rounded-md border border-line bg-canvas px-3 py-2 text-left text-xs transition-colors hover:border-accent/40 hover:bg-surface"
+        className="mt-3 flex w-full items-center justify-between rounded-full bg-canvas px-3.5 py-2 text-left text-xs transition-colors hover:bg-surface-hover"
       >
         <span>打开用例面板 · 字段级证据</span>
         <span className="text-accent-ink">→</span>

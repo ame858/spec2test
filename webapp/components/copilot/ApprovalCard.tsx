@@ -27,11 +27,11 @@ export function ApprovalCard({
     setPicked((cur) => (cur.includes(n) ? cur.filter((x) => x !== n) : [...cur, n]));
 
   return (
-    <div className="rounded-md border border-warn/40 bg-surface p-3 text-sm">
+    <div className="rounded-2xl bg-elevated p-4 text-sm ring-1 ring-inset ring-warn/15">
       <div className="font-medium">需要人工确认</div>
       <p className="mt-1 text-xs text-muted">确认前不会调用模型；取消则不生成任何 IE 字段内容。</p>
 
-      <div className="mt-2 rounded border border-line bg-canvas p-2">
+      <div className="mt-2 rounded-xl bg-canvas p-2.5">
         <div className="flex items-center justify-between text-xs">
           <span className="text-muted">候选消息（{picked.length}/{names.length}）</span>
           <button
@@ -51,10 +51,10 @@ export function ApprovalCard({
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(n)}
-                className={`rounded-full border px-2 py-0.5 font-mono text-[11px] transition ${
+                className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] transition ${
                   on
-                    ? "border-accent/50 bg-accent/10 text-accent-ink"
-                    : "border-line text-muted hover:border-accent/40"
+                    ? "bg-tonal text-accent-ink"
+                    : "bg-surface text-muted hover:bg-surface-hover"
                 }`}
               >
                 {n}
@@ -76,14 +76,14 @@ export function ApprovalCard({
 
       <div className="mt-2 flex gap-2">
         <button
-          className="rounded bg-accent-solid px-3 py-1.5 text-xs text-white disabled:opacity-50"
+          className="rounded-full bg-accent-solid px-4 py-1.5 text-xs text-white transition-colors hover:bg-[#0842a0] disabled:opacity-50"
           disabled={busy}
           onClick={() => onDecide("approve", picked)}
         >
           批准并生成
         </button>
         <button
-          className="rounded border border-line px-3 py-1.5 text-xs disabled:opacity-50"
+          className="rounded-full bg-surface px-4 py-1.5 text-xs text-ink transition-colors hover:bg-surface-hover disabled:opacity-50"
           disabled={busy}
           onClick={() => onDecide("reject", [])}
         >

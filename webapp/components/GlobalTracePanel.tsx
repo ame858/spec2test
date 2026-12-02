@@ -33,7 +33,7 @@ export function GlobalTracePanel() {
         className="absolute inset-0 bg-ink/15 backdrop-blur-[1px]"
         onClick={() => setTrace(null)}
       />
-      <div className="absolute inset-x-0 bottom-0 h-[min(78dvh,42rem)] min-w-0 rounded-t-2xl border-t border-line bg-surface shadow-2xl sm:inset-y-0 sm:left-auto sm:h-auto sm:w-[min(92vw,25rem)] sm:rounded-none sm:border-l sm:border-t-0">
+      <div className="absolute inset-x-0 bottom-0 h-[min(78dvh,42rem)] min-w-0 rounded-t-3xl bg-elevated shadow-2xl sm:inset-y-0 sm:left-auto sm:h-auto sm:w-[min(92vw,25rem)] sm:rounded-none">
         <TracePanel jobId={trace.jobId} caseId={trace.case} onClose={() => setTrace(null)} />
       </div>
     </div>
