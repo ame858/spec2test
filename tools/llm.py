@@ -10,18 +10,23 @@
   LLM_API_KEY        openai 通道的 key
   ANTHROPIC_API_KEY  anthropic 通道的 key（proxy 通道下作为 x-api-key 一并发送）
 
-统一行为：过滤 thinking 块、剥 ```json 围栏、5xx 重试 2 次。
+统一行为：过滤 thinking 块、剥 ```json 围栏；默认单次 60s 超时、1 次重试，
+超时/连接异常会打到 stderr（被 serve.py 合并进 job log）。
 """
 import hashlib
 import json
 import os
 import re
+import sys
 import time
 import uuid
 
 PROVIDER = os.environ.get("LLM_PROVIDER", "proxy").lower()
 TEMPERATURE = 0
 MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", "16384"))
+# 交互式链路不应长时间静默：默认 60s 超时 + 1 次重试（可用环境变量覆盖）
+TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "60"))
+RETRIES = int(os.environ.get("LLM_RETRIES", "1"))
 SESSION = os.environ.get("LLM_SESSION") or str(uuid.uuid4())
 
 DEFAULTS = {
@@ -91,21 +96,29 @@ def _post(url, body, headers, timeout, retries=2):
                 return data
         except urllib.error.HTTPError as e:
             last = e
+            print("[llm] HTTP %s attempt %d/%d: %s"
+                  % (e.code, attempt + 1, retries + 1, e), file=sys.stderr, flush=True)
             if e.code < 500 or attempt == retries:
                 raise
             time.sleep(3 * (attempt + 1))
         except Exception as e:
             last = e
+            print("[llm] %s attempt %d/%d: %s"
+                  % (type(e).__name__, attempt + 1, retries + 1, e),
+                  file=sys.stderr, flush=True)
             if attempt == retries:
                 raise
             time.sleep(3 * (attempt + 1))
     raise last
 
 
-def complete(messages, temperature=None, max_tokens=None, system=None, timeout=300):
+def complete(messages, temperature=None, max_tokens=None, system=None,
+             timeout=None, retries=None):
     global LAST_MODEL
     if not MODEL:
         raise RuntimeError("MISSING_LLM_MODEL")
+    timeout = TIMEOUT if timeout is None else timeout
+    retries = RETRIES if retries is None else retries
     temperature = TEMPERATURE if temperature is None else temperature
     max_tokens = MAX_TOKENS if max_tokens is None else max_tokens
     no_cache = os.environ.get("LLM_NO_CACHE") == "1"
@@ -131,7 +144,8 @@ def complete(messages, temperature=None, max_tokens=None, system=None, timeout=3
             headers["x-api-key"] = key
         if PROVIDER == "proxy":
             headers["x-opencode-session"] = SESSION
-        data = _post(BASE.rstrip("/") + "/v1/messages", body, headers, timeout)
+        data = _post(BASE.rstrip("/") + "/v1/messages", body, headers, timeout,
+                     retries=retries)
         text = "".join(b.get("text", "") for b in (data.get("content") or [])
                        if b.get("type") == "text")
         stop = data.get("stop_reason")
@@ -147,7 +161,8 @@ def complete(messages, temperature=None, max_tokens=None, system=None, timeout=3
             "messages": msgs}
     headers = {"content-type": "application/json",
                "authorization": "Bearer " + key, "user-agent": UA}
-    data = _post(BASE.rstrip("/") + "/chat/completions", body, headers, timeout)
+    data = _post(BASE.rstrip("/") + "/chat/completions", body, headers, timeout,
+                 retries=retries)
     choice = (data.get("choices") or [{}])[0]
     text = choice.get("message", {}).get("content") or ""
     stop = choice.get("finish_reason")

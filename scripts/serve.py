@@ -816,6 +816,27 @@ def norm_run_options(raw):
     }
 
 
+def build_job_cmd(cid, jid, domain, dry_run, hitl, options):
+    """构造子进程命令：-u 强制无缓冲，事件才能实时进入 job["log"]。"""
+    if options["engine"] == "agent":
+        cmd = [sys.executable, "-u", ORCHESTRATE, cid, "--max-steps", str(AGENT_BUDGET)]
+        cmd.extend(["--domain", domain])
+        return cmd
+    cmd = [sys.executable, "-u", RUN_ONE, cid]
+    cmd.extend(["--domain", domain])
+    if dry_run:
+        cmd.append("--dry-run")
+    if hitl:
+        cmd.extend(["--hitl", "--job-id", jid])
+    cmd.extend(["--mode", options["mode"], "--repairs", str(options["repairs"]),
+                "--strictness", options["strictness"]])
+    if options["messages"]:
+        cmd.extend(["--messages", ",".join(options["messages"])])
+    if options["skills"]:
+        cmd.extend(["--skills", ",".join(options["skills"])])
+    return cmd
+
+
 def start_job(cid, dry_run=False, conversation_id=None, hitl=False, options=None, domain="rrc"):
     options = norm_run_options(options)
     jid = uuid.uuid4().hex[:12]
@@ -843,22 +864,7 @@ def start_job(cid, dry_run=False, conversation_id=None, hitl=False, options=None
             job["started"] = time.time()
             save_job(job)
         last_t = time.time()
-        if options["engine"] == "agent":
-            cmd = [sys.executable, ORCHESTRATE, cid, "--max-steps", str(AGENT_BUDGET)]
-            cmd.extend(["--domain", domain])
-        else:
-            cmd = [sys.executable, RUN_ONE, cid]
-            cmd.extend(["--domain", domain])
-            if dry_run:
-                cmd.append("--dry-run")
-            if hitl:
-                cmd.extend(["--hitl", "--job-id", jid])
-            cmd.extend(["--mode", options["mode"], "--repairs", str(options["repairs"]),
-                        "--strictness", options["strictness"]])
-            if options["messages"]:
-                cmd.extend(["--messages", ",".join(options["messages"])])
-            if options["skills"]:
-                cmd.extend(["--skills", ",".join(options["skills"])])
+        cmd = build_job_cmd(cid, jid, domain, dry_run, hitl, options)
         try:
             env = child_env(s)
             env["SPEC2TEST_JOB"] = jid        # 工具调用按任务归档，供 trace 面板取决策轨迹
