@@ -1350,6 +1350,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not self._origin_ok():
             return self._json({"error": "bad_origin"}, 403)
         path = urllib.parse.urlparse(self.path).path
+        if path in ("/api/revalidate", "/api/compile-text"):
+            import revalidate_api
+            return revalidate_api.handle(self, path)
         m = re.match(r"^/api/tools/([a-z0-9_]+)$", path)
         if m:
             name = m.group(1)

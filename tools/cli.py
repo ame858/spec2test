@@ -9,6 +9,8 @@
     codegen        -> tools/codegen_ttcn3.py::main(ir, out, --target ttcn3)
     diff           -> tools/spec_diff.py::main(old, new)
     verify-domains -> scripts/verify_domains.py（保留其 --fixtures-dir 等参数）
+    solve-bounds   -> tools/solve_bounds.py::main(--q-rxlevmin)
+    export-pcap    -> tools/export_pcap.py::main(input, -o, --linktype)
 """
 import argparse
 import os
@@ -75,6 +77,19 @@ def _score(args):
     import score
     score.main(args.gold_steps, args.gold_ie, args.out_dir, args.base_dir, args.report_dir)
     return 0
+
+
+def _solve_bounds(args):
+    import solve_bounds
+    return solve_bounds.main(["--q-rxlevmin", str(args.q_rxlevmin)])
+
+
+def _export_pcap(args):
+    import export_pcap
+    extra = [args.input, "-o", args.out]
+    if args.linktype is not None:
+        extra += ["--linktype", str(args.linktype)]
+    return export_pcap.main(extra)
 
 
 def _verify_domains(args):
@@ -159,6 +174,18 @@ def build_parser():
     p.add_argument("passthrough", nargs=argparse.REMAINDER,
                    help="原样传给 scripts/verify_domains.py")
     p.set_defaults(fn=_verify_domains)
+
+    p = sub.add_parser("solve-bounds", help="Z3 求解 Srxlev 正常/临界/负向测试向量")
+    p.add_argument("--q-rxlevmin", type=int, default=-120,
+                   help="最小接收电平阈值 q_RxLevMin（dBm），默认 -120")
+    p.set_defaults(fn=_solve_bounds)
+
+    p = sub.add_parser("export-pcap", help="UPER 十六进制字节流 → PCAP（linktype=147 DLT_USER0）")
+    p.add_argument("input", help="hex 文件路径，或逗号分隔的内联 hex 串")
+    p.add_argument("-o", "--out", required=True, help="输出 PCAP 文件路径")
+    p.add_argument("--linktype", type=int, default=147,
+                   help="PCAP network 字段；147=DLT_USER0，Wireshark 需手动 Decode As")
+    p.set_defaults(fn=_export_pcap)
     return ap
 
 
