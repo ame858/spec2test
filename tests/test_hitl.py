@@ -11,7 +11,9 @@ import pytest
 import serve
 
 NEEDS_DATA = pytest.mark.skipif(
-    not (pathlib.Path(serve.ROOT) / "data" / "benchmark" / "v0").is_dir(),
+    # 同上：用 data/symbols（未被任何用例创建）判断数据根是否就绪，
+    # 避免 benchmark/ 被 compile-text 建出来后本模块从 skip 变执行。
+    not (pathlib.Path(serve.ROOT) / "data" / "symbols").is_dir(),
     reason="需要本地 data/ 基准，仓库未入库",
 )
 

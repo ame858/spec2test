@@ -5,6 +5,7 @@
 """
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import time
@@ -16,6 +17,18 @@ import pytest
 import serve
 
 PORT = 8767
+
+# R1/R2 依赖真实符号表（data/ 未入库，CI 是干净检出）。
+# 这些用例只在本地/预置数据根时跑；无数据时的降级契约另有专门用例。
+_SYMBOLS_DIR = pathlib.Path(serve.ROOT) / "data" / "symbols"
+NEEDS_SYMBOLS = pytest.mark.skipif(
+    not _SYMBOLS_DIR.is_dir(),
+    reason="需要本地 data/symbols（仓库未入库，CI 不提供）",
+)
+NO_SYMBOLS = pytest.mark.skipif(
+    _SYMBOLS_DIR.is_dir(),
+    reason="仅在干净检出（无 data/symbols）时验证降级契约",
+)
 
 # 记录测试期间由 /api/compile-text 落盘的临时用例 JSON（相对仓库根路径）
 _CUSTOM_CASES = []
@@ -95,6 +108,7 @@ def test_no_api_key_env():
     assert not os.environ.get("ANTHROPIC_API_KEY")
 
 
+@NEEDS_SYMBOLS
 def test_revalidate_without_asn_is_fast(base):
     ir = {
         "case_id": "revalidate-smoke",
@@ -132,6 +146,7 @@ def test_revalidate_rejects_empty_ir(base):
     assert body["error"] == "empty_ir"
 
 
+@NEEDS_SYMBOLS
 def test_revalidate_invalid_ir_rejected(base):
     ir = {
         "case_id": "revalidate-bad",
@@ -150,6 +165,32 @@ def test_revalidate_invalid_ir_rejected(base):
     assert "R1" in rules
     # 结构化问题原样透出：含路径与描述
     assert all("path" in v and ("detail" in v or "msg" in v) for v in body["violations"])
+
+
+@NO_SYMBOLS
+def test_revalidate_degrades_without_symbols(base):
+    """干净检出（无 data/symbols）时的契约：明确报缺数据，不得假装通过。"""
+    ir = {
+        "case_id": "revalidate-nodata",
+        "steps": [{"st": 1, "actor": "SS", "direction": "S->U",
+                   "message": "SIB19", "tp_ref": [1]}],
+        "messages": [],
+        "tp": [{"index": 1}],
+    }
+    code, body = _request(base + "/api/revalidate", {"domain": "rrc", "ir": ir})
+    assert code == 400
+    assert body["error"] == "symbols_unavailable"
+    assert body["domain"] == "rrc"
+
+
+@NO_SYMBOLS
+def test_revalidate_checks_asn_path_before_symbols(base):
+    """越界路径属于请求错误，缺符号表也必须先报 bad_asn_path。"""
+    ir = {"case_id": "x", "steps": [{"st": 1, "message": "SIB1"}], "tp": [{"index": 1}]}
+    code, body = _request(base + "/api/revalidate",
+                          {"domain": "rrc", "ir": ir, "asn_files": ["/etc/passwd"]})
+    assert code == 400
+    assert body["error"] == "bad_asn_path"
 
 
 def test_revalidate_rejects_bad_body(base):

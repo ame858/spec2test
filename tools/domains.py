@@ -47,7 +47,7 @@ def load(domain_id):
         cfg = _yaml().safe_load(f) or {}
 
     cfg["id"] = cfg.get("id") or domain_id
-    for key in ("bench", "ctx", "symbols"):
+    for key in ("bench", "ctx", "symbols", "score_report"):
         cfg[key] = _resolve(cfg.get(key))
     cfg["skills_dir"] = os.path.join(DOMAINS_DIR, domain_id, "skills")
     cfg["actors"] = tuple(cfg.get("actors") or ())

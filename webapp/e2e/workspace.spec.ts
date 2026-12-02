@@ -1,4 +1,53 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * 跑一条 dry-run 用例并等到终态。
+ * 干净检出（CI 没有 data/）时后端没有任何历史运行，数据页就是空态，
+ * 「查看证据」「用例明细」这些入口都不存在——需要用例自己造一条。
+ */
+async function runDryCase(page: Page, caseId = "6.7.1.3") {
+  const jobId = await page.evaluate(async (cid) => {
+    const r = await fetch("/api/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ case: cid, dry_run: true, instruction: "" }),
+    });
+    return (await r.json()).job_id as string;
+  }, caseId);
+  expect(jobId).toBeTruthy();
+  await page.waitForFunction(
+    async (id) => {
+      const r = await fetch(`/api/job/${id}`);
+      const j = await r.json();
+      return j.state === "done" || j.state === "failed";
+    },
+    jobId,
+    { timeout: 60000 }
+  );
+  return jobId;
+}
+
+/**
+ * 等到「本任务已写入运行历史」且「该用例最新一条记录是终态」。
+ * 数据页按用例最新状态统计完成数，同一用例还有任务在跑时整页停在空态，
+ * 因此不能只用固定等待或只看任务自身状态。
+ */
+async function waitRunSettled(page: Page, jobId: string, caseId = "6.7.1.3") {
+  await expect
+    .poll(
+      async () => {
+        const r = await page.request.get("/api/runs?limit=50");
+        if (!r.ok()) return `http_${r.status()}`;
+        const runs = (await r.json()) as { job_id?: string; case?: string; state?: string }[];
+        if (!Array.isArray(runs)) return "not_array";
+        if (!runs.some((x) => x.job_id === jobId)) return "missing";
+        const newest = runs.find((x) => x.case === caseId);
+        return newest && ["running", "queued"].includes(newest.state ?? "") ? "pending" : "ready";
+      },
+      { timeout: 40000, message: "任务应进入运行历史，且该用例无进行中的任务" }
+    )
+    .toBe("ready");
+}
 
 const RESPONSIVE_VIEWPORTS = [
   { width: 360, height: 640 },
@@ -234,6 +283,11 @@ test("证据加载卡有进度条与计时", async ({ page }) => {
 });
 
 test("用例面板以右侧浮窗打开并按 Esc 关闭", async ({ page }) => {
+  test.setTimeout(60000);
+  await page.goto("/");
+  const jobId = await runDryCase(page);
+  await waitRunSettled(page, jobId);
+  await page.evaluate(() => sessionStorage.removeItem("verispec-jobs-v1"));
   await page.goto("/data");
   await page.getByRole("button", { name: "查看证据" }).first().click();
 
@@ -304,32 +358,30 @@ test("旧 hash 链接重定向到新路由", async ({ page }) => {
 });
 
 test("对话里跑过的任务会进入数据页", async ({ page }) => {
+  test.setTimeout(60000);
   await page.goto("/");
-  const jobId = await page.evaluate(async () => {
-    const r = await fetch("/api/run", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ case: "6.7.1.3", dry_run: true, instruction: "" }),
-    });
-    return (await r.json()).job_id as string;
-  });
-  expect(jobId).toBeTruthy();
+  const jobId = await runDryCase(page);
 
-  await page.waitForFunction(
-    async (id) => {
-      const r = await fetch(`/api/job/${id}`);
-      const j = await r.json();
-      return j.state === "done" || j.state === "failed";
-    },
-    jobId,
-    { timeout: 60000 }
-  );
+  // 任务的 state 先落地，运行历史是随后 append 的：直接跳到数据页会和写盘赛跑。
+  await waitRunSettled(page, jobId);
 
+  // LabView 的判定先看 sessionStorage 里的任务缓存，再看后端持久化记录；
+  // 这里清掉缓存，验证的是「任务确实进了后端运行历史并反映到数据页」。
+  await page.evaluate(() => sessionStorage.removeItem("verispec-jobs-v1"));
   await page.goto("/data");
-  await expect(page.locator("table")).toContainText("6.7.1.3");
-  await expect(page.locator("table")).toContainText(/通过|已拒收|弃权|失败/);
+  // 判定看「用例明细」里这一行，而不是「最近运行」——后者只渲染最新 6 条，
+  // 并行跑用例时会被别的任务占满，和本用例是否入库无关。
+  const rowText = async () =>
+    (await page
+      .getByRole("row")
+      .filter({ hasText: "6.7.1.3" })
+      .first()
+      .innerText({ timeout: 2000 })
+      .catch(() => "")) || "";
+  await expect
+    .poll(rowText, { timeout: 20000, message: "用例明细应显示 6.7.1.3 的判定" })
+    .toMatch(/通过|已拒收|弃权|失败|failed|done/);
 });
-
 test("跨进程 POST 不被 Origin 拦截", async ({ page }) => {
   await page.goto("/");
   const status = await page.evaluate(async () => {

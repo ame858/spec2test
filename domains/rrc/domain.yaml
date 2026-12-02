@@ -6,6 +6,8 @@ aliases: [nr_ntn, nr-ntn]
 bench: data/benchmark/v0
 ctx: data/ctx
 symbols: data/symbols/rrc_symbols.json
+# 评分报告按域独立；data/ 缺失时回落仓库内快照
+score_report: results/score/report.json
 
 actors: [SS, UE]
 directions: [S->U, U->S]

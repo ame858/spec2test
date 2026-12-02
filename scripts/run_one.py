@@ -21,6 +21,7 @@ sys.path.insert(0, TOOLS)
 from ir import parse_test_purpose as parse_tp
 import domains as domain_registry
 import stage_tools
+from paths import rel_to_root
 
 SYMBOLS = os.path.join(ROOT, "data", "symbols", "rrc_symbols.json")
 BENCH = os.path.join(ROOT, "data", "benchmark", "v0")
@@ -124,7 +125,7 @@ def repair_only(case, a, sym_path):
         return 1
     emit("generate", "ok", "从已有产物加载（repair_only，未调用模型生成步骤）",
          {"steps": len(ir.get("steps") or []), "messages": len(ir.get("messages") or []),
-          "calls": 0, "source": os.path.relpath(src, ROOT).replace("\\", "/")})
+          "calls": 0, "source": rel_to_root(src, ROOT).replace("\\", "/")})
     if a.repairs > 0 and not a.dry_run:
         d = stage_tools.repair_intent(ir, a.repairs, a.strictness,
                                       skills=skill_names(a))["data"]
@@ -180,10 +181,10 @@ def finish(case, ir, a, sym_path):
             json.dump(ir_out, f, ensure_ascii=False, indent=2)
         if verdict == "reject":
             emit("verdict", "rejected", "已拒收，未写入结果",
-                 {"written_to": os.path.relpath(os.path.join(target, case + ".json"), ROOT)})
+                 {"written_to": rel_to_root(os.path.join(target, case + ".json"), ROOT)})
         else:
             emit("verdict", "pass", "范围内已验证，产物已写入结果",
-                 {"written_to": os.path.relpath(os.path.join(target, case + ".json"), ROOT),
+                 {"written_to": rel_to_root(os.path.join(target, case + ".json"), ROOT),
                   "assurance": scope})
 
     try:

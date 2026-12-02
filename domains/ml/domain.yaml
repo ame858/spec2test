@@ -5,6 +5,8 @@ aliases: [ts_28_105, ts-28-105]
 bench: data/benchmark/ml
 ctx: data/ctx/ml
 symbols: data/symbols/ml_symbols.json
+# 评分报告按域独立；缺失时该域用例清单为空，绝不借用另一域的报告。
+score_report: results/score/ml_report.json
 
 actors: [MnS consumer, MnS producer]
 directions: [consumer->producer, producer->consumer]

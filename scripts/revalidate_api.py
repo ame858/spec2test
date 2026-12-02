@@ -20,10 +20,12 @@ if _TOOLS not in sys.path:
 
 try:  # 包内安装 / 源码树直跑两种导入方式兼容
     from tools import domains, validate, validate_uper
+    from tools.paths import rel_to_root
 except ImportError:
     import domains
     import validate
     import validate_uper
+    from paths import rel_to_root
 
 REVALIDATE_PATH = "/api/revalidate"
 COMPILE_TEXT_PATH = "/api/compile-text"
@@ -60,6 +62,29 @@ def _has_checkable_content(ir):
     return bool(ir.get("tp"))
 
 
+def _resolve_asn_paths(handler, asn_files):
+    """校验 asn_files 形状与越界；通过则返回绝对路径列表，否则直接返回 JSON 响应。"""
+    if asn_files is None:
+        return []
+    if (not isinstance(asn_files, list)
+            or not all(isinstance(p, str) and p.strip() for p in asn_files)):
+        return handler._json({"error": "bad_asn_files",
+                              "message": "'asn_files' must be a list of paths"}, 400)
+    root = Path(ROOT).resolve()
+    resolved = []
+    for raw_path in asn_files:
+        try:
+            candidate = Path(raw_path).resolve()
+        except OSError:
+            return handler._json({"error": "bad_asn_path",
+                                  "message": "invalid asn file path"}, 400)
+        if not candidate.is_relative_to(root):
+            return handler._json({"error": "bad_asn_path",
+                                  "message": "asn_files must stay within repo root"}, 400)
+        resolved.append(str(candidate))
+    return resolved
+
+
 def _handle_revalidate(handler):
     body = handler._body()
     if not isinstance(body, dict):
@@ -85,6 +110,12 @@ def _handle_revalidate(handler):
                               "message": "ir must carry at least one non-empty "
                                          "step message, message payload or TP"}, 400)
 
+    # ASN.1 路径合法性先于符号表检查：越界路径是请求本身的错误，与本地是否
+    # 备好 data/ 无关，缺数据也应当报 bad_asn_path 而不是 symbols_unavailable。
+    resolved = _resolve_asn_paths(handler, body.get("asn_files"))
+    if not isinstance(resolved, list):
+        return resolved
+
     sym_path = profile["symbols"]
     if not os.path.exists(sym_path):
         return handler._json({"error": "symbols_unavailable",
@@ -97,24 +128,7 @@ def _handle_revalidate(handler):
                               "message": str(exc)[:160]}, 400)
 
     codec = None
-    asn_files = body.get("asn_files")
-    if asn_files is not None:
-        if (not isinstance(asn_files, list)
-                or not all(isinstance(p, str) and p.strip() for p in asn_files)):
-            return handler._json({"error": "bad_asn_files",
-                                  "message": "'asn_files' must be a list of paths"}, 400)
-        root = Path(ROOT).resolve()
-        resolved = []
-        for raw_path in asn_files:
-            try:
-                candidate = Path(raw_path).resolve()
-            except OSError:
-                return handler._json({"error": "bad_asn_path",
-                                      "message": "invalid asn file path"}, 400)
-            if not candidate.is_relative_to(root):
-                return handler._json({"error": "bad_asn_path",
-                                      "message": "asn_files must stay within repo root"}, 400)
-            resolved.append(str(candidate))
+    if resolved:
         try:
             codec = validate_uper.load_uper_codec(resolved)
         except Exception as exc:
@@ -199,5 +213,5 @@ def _handle_compile_text(handler):
 
     serve_mod = _serve_module(handler)
     jid = serve_mod.start_job(cid, domain=profile["id"])
-    rel = os.path.relpath(case_path, serve_mod.ROOT).replace("\\", "/")
+    rel = rel_to_root(case_path, serve_mod.ROOT).replace("\\", "/")
     return handler._json({"job_id": jid, "case": cid, "path": rel})

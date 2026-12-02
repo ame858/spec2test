@@ -9,7 +9,10 @@ import orchestrate
 import serve
 
 NEEDS_DATA = pytest.mark.skipif(
-    not os.path.isdir(os.path.join(serve.ROOT, "data", "benchmark", "v0")),
+    # 以 data/symbols 作为“数据根已就绪”的唯一判据：benchmark/ 目录会被
+    # /api/compile-text 之类用例顺手创建，用它判断会让同一进程里后面的用例
+    # 从 skip 变成执行，跑第二遍就红（顺序依赖）。
+    not os.path.isdir(os.path.join(serve.ROOT, "data", "symbols")),
     reason="需要本地 data/ 基准，仓库未入库",
 )
 

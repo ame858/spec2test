@@ -32,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "tools"))     # 阶段工具与 MCP 共用实现
 import domains as domain_registry
+from paths import rel_to_root
 SETTINGS = os.path.join(ROOT, "data", "settings.json")
 RUNTIME_TOKEN = os.path.join(ROOT, "data", "runtime-token")
 CONV_DIR = os.path.join(ROOT, "data", "conversations")
@@ -541,7 +542,7 @@ def _score_of(cid):
 
 def _case_title(cid, domain="rrc"):
     d = domain_registry.get(domain)
-    rel = os.path.relpath(os.path.join(d["ctx"], cid + ".json"), ROOT)
+    rel = rel_to_root(os.path.join(d["ctx"], cid + ".json"), ROOT)
     ctx = read_json(rel, "results/ctx/%s.json" % cid) or {}
     return (ctx.get("title") or "").strip()
 
@@ -576,7 +577,11 @@ def _plain_summary(job, verdict):
 
 def list_cases(domain="rrc"):
     d = domain_registry.get(domain)
-    report = read_json("data/score/report.json", "results/score/report.json") or []
+    # 评分报告是单域产物（score.py 只跑 rrc）。每个域只能吃自己声明的报告，
+    # 否则 ml 会列出 rrc 的用例号，/api/run 把同一个号解析成两域候选 → ambiguous_case。
+    report = []
+    if d.get("score_report"):
+        report = read_json("data/score/report.json", d["score_report"]) or []
     by = {r.get("case"): r for r in report}
     bench_dir = d["bench"]
     cases = []
@@ -587,13 +592,13 @@ def list_cases(domain="rrc"):
             if d["id"] == "rrc" and not re.match(r"^6\.", n):
                 continue
             cid = n[:-5]
-            rel = os.path.relpath(os.path.join(bench_dir, n), ROOT)
+            rel = rel_to_root(os.path.join(bench_dir, n), ROOT)
             b = read_json(rel) or {}
             r = by.get(cid, {})
             cases.append({"case": cid, "title": b.get("title", ""),
                           "status": r.get("status", "unknown"),
                           "gold_ies": r.get("gold_ie_n", 0), "domain": d["id"]})
-    if not cases:
+    if not cases and report:
         cases = [{"case": r.get("case"), "title": "", "status": r.get("status"),
                   "gold_ies": r.get("gold_ie_n", 0), "domain": d["id"]} for r in report]
     return cases
@@ -677,14 +682,14 @@ def build_guide_system(cases, domain="rrc"):
 def case_stages(cid, domain="rrc"):
     stages = []
     d = domain_registry.get(domain)
-    b = read_json(os.path.relpath(os.path.join(d["bench"], cid + ".json"), ROOT))
+    b = read_json(rel_to_root(os.path.join(d["bench"], cid + ".json"), ROOT))
     stages.append({"stage": "ingest", "status": "ok" if b else "unavailable",
                    "summary": (b or {}).get("title", "无基准数据（快照不含该阶段）")[:120],
                    "detail": {k: len((b or {}).get("inputs", {}).get(k) or "")
                               for k in ("test_purpose", "conformance_requirements",
                                         "pre_test_conditions")} if b else {}})
 
-    ctx = read_json(os.path.relpath(os.path.join(d["ctx"], cid + ".json"), ROOT))
+    ctx = read_json(rel_to_root(os.path.join(d["ctx"], cid + ".json"), ROOT))
     stages.append({"stage": "context", "status": "ok" if ctx else "unavailable",
                    "summary": "上下文裁剪" if ctx else "快照中不含该阶段数据",
                    "detail": {k: len((ctx or {}).get(k) or "") for k in
@@ -692,7 +697,7 @@ def case_stages(cid, domain="rrc"):
                                "pre_test_conditions")} if ctx else {}})
 
     out_base = os.path.join(ROOT, "data", "out") if d["id"] == "rrc" else os.path.join(ROOT, "data", "out", d["id"])
-    out = read_json(os.path.relpath(os.path.join(out_base, cid + ".json"), ROOT))
+    out = read_json(rel_to_root(os.path.join(out_base, cid + ".json"), ROOT))
     abstained = bool(out) and (out.get("status") == "abstained" or not out.get("messages"))
     cands = ((out or {}).get("_stage2") or {}).get("candidates") or []
     stages.append({"stage": "candidates", "status": ("skipped" if abstained else "ok") if out else "unavailable",
