@@ -55,3 +55,14 @@ def test_r5_wired_into_validate():
     ir_ok["steps"][1]["tp_ref"] = [1]
     assert not any(v["rule"] == "R5" for v in validate.validate(ir_ok, _syms(), fsm=True))
     assert not any(v["rule"] == "R5" for v in validate.validate(ir, _syms()))
+
+
+def test_triggers_follow_custom_transitions():
+    transitions = {("IDLE", "Ping"): "READY"}
+    # Ping 出现在迁移表里，处于非法状态时应报错（触发器不再是硬编码 RRC 名单）
+    errs = validate_fsm.check_r5_fsm(["Ping"], init_state="READY",
+                                     transitions=transitions, prerequisites={})
+    assert any("非法状态迁移" in e["error"] for e in errs)
+    # 未出现在迁移表里的消息不应被误判为迁移触发器
+    assert validate_fsm.check_r5_fsm(["Unknown"], init_state="IDLE",
+                                     transitions=transitions, prerequisites={}) == []

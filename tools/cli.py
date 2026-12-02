@@ -92,6 +92,14 @@ def _export_pcap(args):
     return export_pcap.main(extra)
 
 
+def _distill_skills(args):
+    import distill_skills
+    argv = [args.traces, "--min-hits", str(args.min_hits)]
+    if args.out:
+        argv += ["-o", args.out]
+    return distill_skills.main(argv)
+
+
 def _verify_domains(args):
     """跑 scripts/verify_domains.py，保留它自己的参数面（--fixtures-dir/--data-dir）。"""
     script = os.path.join(SCRIPTS, "verify_domains.py")
@@ -186,6 +194,12 @@ def build_parser():
     p.add_argument("--linktype", type=int, default=147,
                    help="PCAP network 字段；147=DLT_USER0，Wireshark 需手动 Decode As")
     p.set_defaults(fn=_export_pcap)
+
+    p = sub.add_parser("distill-skills", help="修复轨迹 → 确定性字段替换规则")
+    p.add_argument("traces", help="轨迹 JSON 数组文件（每项含 msg/bad_field/fixed_field）")
+    p.add_argument("--min-hits", type=int, default=2, help="规则最小命中次数，默认 2")
+    p.add_argument("-o", "--out", help="规则 JSON 输出路径；缺省打印到 stdout")
+    p.set_defaults(fn=_distill_skills)
     return ap
 
 

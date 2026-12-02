@@ -122,6 +122,28 @@ def _trace(tool, started, **extra):
     return rec
 
 
+REPAIR_TRACE = os.path.join(TRACE_DIR, "repairs.jsonl")
+
+
+def _record_field_repairs(msg, old_ies, new_ies):
+    """按位置配对旧/新字段名，把真实发生的改名写成修复轨迹，供 distill 使用。"""
+    old = [(ie.get("name") or "").strip() for ie in (old_ies or [])]
+    new = [(ie.get("name") or "").strip() for ie in (new_ies or [])]
+    if not msg or len(old) != len(new):
+        return
+    recs = [{"msg": msg, "bad_field": a, "fixed_field": b}
+            for a, b in zip(old, new) if a and b and a != b]
+    if not recs:
+        return
+    try:
+        os.makedirs(TRACE_DIR, exist_ok=True)
+        with open(REPAIR_TRACE, "a", encoding="utf-8") as f:
+            for rec in recs:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------- 只读阶段
 
 def prepare_case(case):
@@ -292,6 +314,7 @@ def repair_step(ir, strictness="strict", skills=None):
                                    feedback=feedback, hint=hint,
                                    system=active_domain().get("ie_system"))
         if fixed.get("ies") or not (msgs[idx].get("ies") or []):
+            _record_field_repairs(msg, msgs[idx].get("ies"), fixed.get("ies"))
             msgs[idx] = fixed
             actions.append({"layer": "fields", "message": msg})
     out["messages"] = msgs

@@ -17,8 +17,12 @@ DEFAULT_TRANSITIONS = {
 
 DEFAULT_PREREQUISITES = {"SIB19": {"SIB1"}}  # 发送/读取 SIB19 前必须先出现 SIB1 调度
 
-# 会引发状态迁移的消息集合：出现但当前状态不允许时报非法迁移
-_TRIGGERS = {"RRCSetupRequest", "RRCSetup", "RRCSetupComplete", "RRCRelease"}
+def _triggers(transitions):
+    """任何在迁移表里出现过的消息都可能触发状态变化；不硬编码 RRC 消息名。"""
+    if not isinstance(transitions, dict):
+        return set()
+    return {key[1] for key in transitions
+            if isinstance(key, tuple) and len(key) == 2}
 
 
 def check_r5_fsm(step_msgs, init_state: str = "RRC_IDLE",
@@ -26,6 +30,7 @@ def check_r5_fsm(step_msgs, init_state: str = "RRC_IDLE",
     """按步骤消息序列跑状态机，返回 R5 违规列表（step 从 1 开始）。"""
     transitions = DEFAULT_TRANSITIONS if transitions is None else transitions
     prerequisites = DEFAULT_PREREQUISITES if prerequisites is None else prerequisites
+    triggers = _triggers(transitions)
     state, seen, errs = init_state, set(), []
     for idx, raw in enumerate(step_msgs or [], 1):
         msg = (raw or "").strip()
@@ -37,7 +42,7 @@ def check_r5_fsm(step_msgs, init_state: str = "RRC_IDLE",
                          "error": f"{msg} 缺少前置消息: {sorted(missing)}"})
         if (state, msg) in transitions:
             state = transitions[(state, msg)]
-        elif msg in _TRIGGERS:
+        elif msg in triggers:
             errs.append({"rule": "R5", "step": idx,
                          "error": f"非法状态迁移: {state} -> {msg}"})
         seen.add(msg)

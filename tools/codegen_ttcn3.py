@@ -28,7 +28,7 @@ module {{ module_name }} {
   testcase TC_{{ case_id }}() runs on {{ ptc }} {
     {% for step in steps -%}
     // Step {{ step.index }}: {{ step.desc }}
-    {% if step.msg %}f_NR_SendOrExpect("{{ step.direction }}", "{{ step.msg }}");{% endif %}
+    {% if step.msg %}f_NR_SendOrExpect({{ step.direction_lit }}, {{ step.msg_lit }});{% endif %}
     {% endfor %}
     setverdict(pass);
   }
@@ -36,18 +36,26 @@ module {{ module_name }} {
 """)
 
 
-def _ident(text: str) -> str:
-    """TTCN-3 标识符只允许字母/数字/下划线，ASN.1 的连字符统一转下划线。"""
+def _ident(text: str, guard: bool = True) -> str:
+    """TTCN-3 标识符只允许字母/数字/下划线；独立标识符数字开头补 m_。
+
+    ``guard=False`` 用于 case_id 这类会拼进 ``Mod_``/``TC_``/``cs_`` 前缀的片段。
+    """
     cleaned = re.sub(r"[^0-9A-Za-z_]", "_", str(text or "").strip())
-    return cleaned or "Anonymous"
+    cleaned = cleaned or "Anonymous"
+    if guard and not re.match(r"[A-Za-z]", cleaned):
+        cleaned = "m_" + cleaned
+    return cleaned
 
 
 def _value(raw) -> str:
-    """数值/布尔原样输出，其余按 TTCN-3 字符串字面量转义。"""
+    """数值/布尔原样输出，其余按 TTCN-3 字符串字面量转义（含引号/换行/制表）。"""
     s = str(raw).strip()
     if re.fullmatch(r"-?\d+(\.\d+)?|true|false", s):
         return s
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    esc = (s.replace("\\", "\\\\").replace('"', '\\"')
+            .replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t"))
+    return '"' + esc + '"'
 
 
 def _messages(ir: dict) -> list:
@@ -66,13 +74,17 @@ def _steps(ir: dict) -> list:
     for i, step in enumerate(ir.get("steps") or [], 1):
         msg = (step.get("message") or "").strip()
         direction = (step.get("direction") or "").strip() or "S->U"
+        desc = f"{step.get('actor') or ''} {direction} {msg}".strip()
+        desc = desc.replace("\r", " ").replace("\n", " ")
         out.append({"index": i, "msg": msg, "direction": direction,
-                    "desc": f"{step.get('actor') or ''} {direction} {msg}".strip()})
+                    "desc": desc,
+                    "direction_lit": _value(direction),
+                    "msg_lit": _value(msg)})
     return out
 
 
 def render_ir(ir: dict, ptc: str = "NR_PTC") -> str:
-    case_id = _ident(ir.get("case_id") or "case")
+    case_id = _ident(ir.get("case_id") or "case", guard=False)
     return TTCN3_TMPL.render(
         module_name=f"Mod_{case_id}",
         case_id=case_id,

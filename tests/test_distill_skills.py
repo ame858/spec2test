@@ -113,3 +113,17 @@ def test_main_missing_file_returns_nonzero(tmp_path, capsys):
     rc = distill_skills.main([str(tmp_path / "nope.json")])
     assert rc != 0
     assert capsys.readouterr().err.strip()
+
+
+def test_distill_from_jsonl_and_cli(tmp_path):
+    trace = tmp_path / "repairs.jsonl"
+    trace.write_text("\n".join(json.dumps(x, ensure_ascii=False)
+                               for x in (_satellite(), _satellite(), _oneoff())),
+                     encoding="utf-8")
+    out = tmp_path / "rules.json"
+    rules = distill_skills.distill_from_jsonl(str(trace), out_path=str(out))
+    assert len(rules) == 1 and rules[0]["hits"] == 2
+    assert json.loads(out.read_text(encoding="utf-8"))[0]["replace"] == "satelliteOrbit"
+    array = tmp_path / "traces.json"
+    array.write_text(json.dumps([_satellite(), _satellite(), _oneoff()]), encoding="utf-8")
+    assert distill_skills.main([str(array), "--min-hits", "2"]) == 0

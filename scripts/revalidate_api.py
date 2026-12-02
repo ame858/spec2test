@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import uuid
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -102,8 +103,20 @@ def _handle_revalidate(handler):
                 or not all(isinstance(p, str) and p.strip() for p in asn_files)):
             return handler._json({"error": "bad_asn_files",
                                   "message": "'asn_files' must be a list of paths"}, 400)
+        root = Path(ROOT).resolve()
+        resolved = []
+        for raw_path in asn_files:
+            try:
+                candidate = Path(raw_path).resolve()
+            except OSError:
+                return handler._json({"error": "bad_asn_path",
+                                      "message": "invalid asn file path"}, 400)
+            if not candidate.is_relative_to(root):
+                return handler._json({"error": "bad_asn_path",
+                                      "message": "asn_files must stay within repo root"}, 400)
+            resolved.append(str(candidate))
         try:
-            codec = validate_uper.load_uper_codec(asn_files)
+            codec = validate_uper.load_uper_codec(resolved)
         except Exception as exc:
             return handler._json({"error": "asn_compile_failed",
                                   "message": str(exc)[:200]}, 400)

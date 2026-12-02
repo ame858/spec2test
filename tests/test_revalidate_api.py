@@ -198,3 +198,18 @@ def test_compile_text_rejects_short_text(base):
                           {"domain": "rrc", "text": "short"})
     assert code == 400
     assert body["error"] == "text_too_short"
+
+
+def test_revalidate_rejects_asn_outside_repo(base):
+    ir = {
+        "case_id": "path-guard",
+        "steps": [{"st": 1, "actor": "SS", "direction": "S->U",
+                   "message": "SIB19", "tp_ref": [1]}],
+        "messages": [],
+        "tp": [{"index": 1}],
+    }
+    code, body = _request(base + "/api/revalidate",
+                          {"domain": "rrc", "ir": ir,
+                           "asn_files": ["/etc/passwd"]})
+    assert code == 400
+    assert body["error"] == "bad_asn_path"

@@ -53,3 +53,21 @@ def test_cli_codegen(tmp_path):
     assert cli.main(["codegen", str(ir_path), str(out), "--target", "ttcn3"]) == 0
     text = out.read_text(encoding="utf-8")
     assert "testcase TC_6_7_1_3" in text
+
+
+def test_numeric_identifiers_and_escapes():
+    ir = {
+        "case_id": "1.2",
+        "messages": [{
+            "message": "5G-Msg",
+            "ies": [{"name": "12field", "value": 'a\nb"c'}],
+        }],
+        "steps": [{"st": 1, "message": "5G-Msg", "direction": "S->U"}],
+    }
+    code = codegen_ttcn3.render_ir(ir)
+    # case_id 拼在 Mod_/TC_ 前缀后，不需要 m_；消息名/字段名是独立标识符，需补 m_
+    assert "module Mod_1_2 {" in code
+    assert "template m_5G_Msg cs_1_2_1_m_5G_Msg" in code
+    assert "m_12field :=" in code
+    assert '"a\\nb\\"c"' in code
+    assert 'f_NR_SendOrExpect("S->U", "5G-Msg");' in code

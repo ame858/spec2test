@@ -100,3 +100,13 @@ def test_r4_disabled_without_codec():
           "messages": [{"message": "SIB19",
                         "ies": [{"name": "t-Service", "value": "5000"}]}]}
     assert not any(v["rule"] == "R4" for v in validate.validate(ir, _syms()))
+
+
+def test_r4_placeholder_values_skipped():
+    payload = validate_uper.payload_from_ies([
+        {"name": "servCellIndex", "value": "TBD"},
+        {"name": "t-Service", "value": "N/A"},
+        {"name": "ntn-Config", "value": "?"},
+        {"name": "alpha.value", "value": "5"},
+    ])
+    assert payload == {"alpha": {"value": 5}}

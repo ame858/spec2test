@@ -39,6 +39,10 @@ def coerce_value(value):
 
 TOKEN = re.compile(r"^([^\[\]]+)((?:\[\d+\])*)$")
 
+# 人行可读占位符，不能进 UPER 编码器（与 payload_from_ies docstring 对齐）
+PLACEHOLDERS = {"tbd", "t.b.d", "t.b.d.", "n/a", "na", "n.a.", "?", "??",
+                "none", "null", "-", "—", "not present"}
+
 
 def _set_path(root, path, value):
     """按点路径写入嵌套结构：ntn-Config.ephemerisInfo -> {"ntn-Config": {...}}。
@@ -79,6 +83,8 @@ def payload_from_ies(ies):
             continue
         raw = ie.get("value")
         if raw is None or str(raw).strip() == "":
+            continue
+        if str(raw).strip().lower() in PLACEHOLDERS:
             continue
         _set_path(payload, name, coerce_value(raw))
     return payload

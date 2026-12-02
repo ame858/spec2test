@@ -207,6 +207,15 @@ def finish(case, ir, a, sym_path):
               "violations": viol, "verdict": verdict, "assurance": scope})
     except Exception as e:
         emit("score", "failed", "评分异常：%s" % e)
+
+    # 修复轨迹沉淀：有 repairs.jsonl 时自动蒸馏确定性字段替换规则（失败不影响主流程）
+    try:
+        import distill_skills
+        distill_skills.distill_from_jsonl(
+            os.path.join(ROOT, "data", "trace", "repairs.jsonl"),
+            out_path=os.path.join(ROOT, "data", "skills", "distilled_rules.json"))
+    except Exception:
+        pass
     return 0
 
 

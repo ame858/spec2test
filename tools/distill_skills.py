@@ -8,6 +8,7 @@
 """
 import argparse
 import json
+import os
 import sys
 from collections import Counter
 
@@ -53,6 +54,34 @@ def distill_repair_rules(traces, min_hits=2):
         if hits >= min_hits:
             rules.append({"msg": msg, "replace": bad, "with": good, "hits": hits})
     rules.sort(key=lambda r: (-r["hits"], r["msg"], r["replace"], r["with"]))
+    return rules
+
+
+def distill_from_jsonl(trace_path, out_path=None, min_hits=2):
+    """从 JSONL 修复轨迹（每行一条）蒸馏规则；可选写 JSON 输出。"""
+    if not trace_path or not os.path.exists(trace_path):
+        return []
+    traces = []
+    try:
+        with open(trace_path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    traces.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+    except OSError:
+        return []
+    rules = distill_repair_rules(traces, min_hits=min_hits)
+    if out_path and rules:
+        try:
+            os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+            with open(out_path, "w", encoding="utf-8") as f:
+                json.dump(rules, f, ensure_ascii=False, indent=2)
+        except OSError:
+            pass
     return rules
 
 
